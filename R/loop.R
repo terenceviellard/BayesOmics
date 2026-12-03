@@ -526,3 +526,114 @@ print.bayesomics_block_kernels <- function(x, digits = 4, ...) {
   cat(log_line(attr(x, "log"), "fit"))
   invisible(x)
 }
+
+## ===========================================================================
+## Downstream of the loop: draws and comparisons of every Feature
+## ===========================================================================
+#
+# A Feature column makes the result indexed by Feature, in the same way as for
+# `posterior_mean()`: `sample_posterior()` stacks the draws of every Feature in one table
+# (with the Feature column), and the comparisons give one result per Feature, in a list named
+# by Feature, with a `log` (a Feature that fails is recorded and left out; a group absent from
+# a Feature gives `NA` in its row and column and a "skipped" record).
+
+#' @noRd
+#' @details Splits a table of draws by its Feature column (any case) into a list named by
+#'   Feature (order of appearance), or `NULL` when there is no Feature column.
+split_draws_by_feature <- function(draws) {
+  if (!is.data.frame(draws)) return(NULL)
+  fc <- names(draws)[tolower(names(draws)) == "feature"]
+  if (!length(fc)) return(NULL)
+  f <- as.character(draws[[fc[1]]])
+  split(draws, factor(f, levels = unique(f)))
+}
+
+#' @noRd
+#' @details Matrix over `groups`, `NA` where `m` has no row/column.
+fill_groups <- function(m, groups) {
+  full <- matrix(NA_real_, length(groups), length(groups), dimnames = list(groups, groups))
+  full[rownames(m), colnames(m)] <- m
+  full
+}
+
+#' @noRd
+#' @details Runs `fn(x)` for every Feature of `cells` (a named list: posteriors or draws) and
+#'   collects the results in an object of class `class`, with the `log`. `fn` may return a
+#'   group x group matrix, then aligned on the groups of all Features (`NA` and a "skipped"
+#'   record for an absent group), or anything else, kept as is. `missing` are Features that
+#'   have no entry in `cells` (their posterior failed): recorded as skipped.
+over_features <- function(cells, fn, class, missing = character(0), metric_label = NULL) {
+  out <- lapply(names(cells), function(f) run_logged(f, function(note) fn(cells[[f]])))
+  res <- lapply(out, `[[`, "result")
+  names(res) <- names(cells)
+  lg <- do.call(rbind, c(list(empty_log()), lapply(out, `[[`, "log")))
+  ok <- !vapply(res, is.null, logical(1))
+  res <- res[ok]
+  if (length(res) && all(vapply(res, is.matrix, logical(1)))) {
+    groups <- unique(unlist(lapply(res, rownames)))
+    skipped <- list()
+    for (f in names(res)) {
+      absent <- setdiff(groups, rownames(res[[f]]))
+      for (g in absent) {
+        skipped[[length(skipped) + 1]] <- data.frame(
+          Feature = f, Block = NA_character_, type = "skipped", stringsAsFactors = FALSE,
+          message = sprintf("group '%s' is absent from this Feature: its pairs are not compared", g))
+      }
+      res[[f]] <- fill_groups(res[[f]], groups)
+    }
+    lg <- do.call(rbind, c(list(lg), skipped))
+  }
+  if (length(missing)) {
+    lg <- rbind(lg, data.frame(Feature = missing, Block = NA_character_, type = "skipped",
+                               message = "no posterior for this Feature (see the log of posterior_mean)",
+                               stringsAsFactors = FALSE))
+  }
+  if (length(cells) && !length(res)) warning("The comparison failed for every Feature: see the log (result$log).", call. = FALSE)
+  structure(res, class = class, log = lg, features = c(names(cells), missing), metric_label = metric_label)
+}
+
+#' @noRd
+#' @details Compares the groups of every Feature of a set of posteriors, with `fn(posterior)`.
+compare_posterior_set <- function(results, fn, metric_label = NULL) {
+  res <- unclass(results)
+  over_features(res, fn, "bayesomics_diff_set",
+                missing = setdiff(attr(results, "features"), names(res)), metric_label = metric_label)
+}
+
+#' @export
+`$.bayesomics_diff_set` <- function(x, name) {
+  if (name %in% c("log", "features", "metric_label")) return(attr(x, name, exact = TRUE))
+  unclass(x)[[name]]
+}
+
+#' Print Comparisons or Draws Differences of Several Features
+#'
+#' Prints the result of \code{\link{group_diff}}, \code{\link{compute_group_diff}},
+#' \code{\link{compute_group_diff_samples}} or \code{\link{compute_multi_diff}} when the input has
+#' a \code{Feature} column: one result per Feature, in a list named by Feature. The first
+#' \code{max_features} are shown, followed by the summary of the \code{log} (\code{x$log}).
+#' The result of one Feature is \code{x[["<Feature>"]]}. A group absent from a Feature gives
+#' \code{NA} in its row and column.
+#'
+#' @param x A result with one element per Feature.
+#' @param max_features Number of Features shown. Default 3.
+#' @param ... Passed to the print method of each element.
+#' @return \code{x}, invisibly.
+#' @name print.bayesomics_diff_set
+#' @export
+print.bayesomics_diff_set <- function(x, max_features = 3, ...) {
+  res <- unclass(x)
+  lab <- attr(x, "metric_label")
+  cat(sprintf("<BayesOmics comparisons> %d of %d Feature(s)\n", length(res), length(attr(x, "features"))))
+  if (!is.null(lab)) cat("Metric:", lab, "\n")
+  for (f in utils::head(names(res), max_features)) {
+    cat("\n-- Feature ", f, " --\n", sep = "")
+    r <- res[[f]]
+    if (is.matrix(r)) print(unclass(r), ...) else print(r, ...)
+  }
+  if (length(res) > max_features) {
+    cat(sprintf("\n... %d more Feature(s): x[[\"<Feature>\"]]\n", length(res) - max_features))
+  }
+  cat("\n", log_line(attr(x, "log"), "x"), sep = "")
+  invisible(x)
+}

@@ -4,7 +4,9 @@
 #' returns them in long format, one row per group, position and draw.
 #'
 #' @importFrom mvtnorm rmvnorm
-#' @param results The object returned by \code{\link{posterior_mean}}.
+#' @param results The object returned by \code{\link{posterior_mean}}: one posterior or, for
+#'   data with a \code{Feature} column, the posteriors of all the Features (their draws are
+#'   stacked in one table).
 #' @param n Number of draws per group (default 500).
 #'
 #' @return A data frame with columns \code{Feature} (only if the data had one),
@@ -21,11 +23,17 @@
 #' draws <- sample_posterior(posterior, n = 100)
 #' head(draws)
 sample_posterior <- function(results, n = 500) {
-  if (!inherits(results, "bayesomics_posterior")) {
+  if (!inherits(results, c("bayesomics_posterior", "bayesomics_posterior_set"))) {
     stop("'results' must be the object returned by posterior_mean().", call. = FALSE)
   }
   if (!is.numeric(n) || length(n) != 1 || !is.finite(n) || n <= 0 || n != as.integer(n)) {
     stop("'n' must be a positive integer.", call. = FALSE)
+  }
+  if (inherits(results, "bayesomics_posterior_set")) {
+    if (!length(results)) stop("'results' has no posterior (every Feature failed): see results$log.", call. = FALSE)
+    out <- do.call(rbind, unname(lapply(unclass(results), sample_posterior, n = n)))
+    rownames(out) <- NULL
+    return(out)
   }
   pos    <- results$positions
   inputs <- position_inputs(pos)

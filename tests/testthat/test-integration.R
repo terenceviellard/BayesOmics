@@ -21,7 +21,7 @@ test_that("group_diff and compute_multi_diff work on the pipeline's output", {
   expect_equal(dim(gd), c(3, 3))
   expect_equal(unname(diag(gd)), c(0, 0, 0))
   expect_equal(unclass(gd), t(unclass(gd)), ignore_attr = TRUE)
-  md <- compute_multi_diff(sample_posterior(res, 100))
+  md <- compute_multi_diff(sample_posterior(res, 100))[["Feature_1"]]
   expect_equal(nrow(md$Diff_proba), 3 * 6)
 })
 

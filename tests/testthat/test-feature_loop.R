@@ -10,6 +10,15 @@ one <- function(d, f) {
   x
 }
 
+blocked_for_loop <- function() {
+  d <- feats(nb_feature = 2, nb_sample = 5)
+  d$Block <- NA_character_
+  for (f in unique(d$Feature)) {
+    i <- d$Feature == f
+    d$Block[i] <- ifelse(d$Input[i] <= sort(unique(d$Input[i]))[3], "exon1", "exon2")
+  }
+  d
+}
 # -- the loop is the analyses done one by one ---------------------------------------------------
 
 test_that("with a Feature column posterior_mean returns an object indexed by Feature, even for one value", {
@@ -215,10 +224,149 @@ test_that("print of the fit: table without Block, converged, log line", {
   expect_match(out[length(out)], "log: empty")
 })
 
-# -- downstream functions refuse a set with a clear message until they accept it ----------------
+# -- draws of every Feature --------------------------------------------------------------------------
 
-test_that("a posterior set can be indexed and fed to the downstream functions Feature by Feature", {
+test_that("sample_posterior on a set stacks the draws of every Feature in one table with the Feature column", {
   post <- posterior_mean(feats(), kern_f())
-  expect_equal(dim(group_diff(post[["Feature_1"]])), c(2, 2))
-  expect_s3_class(sample_posterior(post[["Feature_2"]], 20), "data.frame")
+  set.seed(5); dr <- sample_posterior(post, 20)
+  expect_named(dr, c("Feature", "Group", "Input", "Iter", "Draw"))
+  expect_equal(nrow(dr), 3 * 2 * 5 * 20)
+  expect_identical(unique(dr$Feature), c("Feature_1", "Feature_2", "Feature_3"))
+  set.seed(5)
+  parts <- lapply(c("Feature_1", "Feature_2", "Feature_3"), function(f) sample_posterior(post[[f]], 20))
+  expect_equal(dr, do.call(rbind, parts), ignore_attr = TRUE)
 })
+
+test_that("sample_posterior refuses an empty set and a wrong object", {
+  d <- feats(); d$Output <- 1
+  post <- suppressWarnings(posterior_mean(d))
+  expect_error(sample_posterior(post), "every Feature failed")
+  expect_error(sample_posterior(list()), "posterior_mean")
+})
+
+# -- comparisons of every Feature --------------------------------------------------------------------
+
+test_that("group_diff on a set: one matrix per Feature, equal to the single analyses, with the metric", {
+  post <- posterior_mean(feats(), kern_f())
+  gd <- group_diff(post)
+  expect_s3_class(gd, "bayesomics_diff_set")
+  expect_named(gd, c("Feature_1", "Feature_2", "Feature_3"))
+  for (f in names(gd)) expect_equal(unclass(gd)[[f]], unclass(group_diff(post[[f]])), ignore_attr = TRUE)
+  expect_match(gd$metric_label, "normalised_metric")
+  expect_s3_class(gd$log, "data.frame")
+  expect_equal(gd$features, c("Feature_1", "Feature_2", "Feature_3"))
+})
+
+test_that("compute_group_diff on a set with any metric; a bad metric stops the call", {
+  post <- posterior_mean(feats(), kern_f())
+  m <- compute_group_diff(post, mahalanobis_metric())
+  expect_equal(unclass(m)[["Feature_2"]], compute_group_diff(post[["Feature_2"]], mahalanobis_metric()))
+  expect_error(compute_group_diff(post, "x"), "distance_metric")
+  expect_error(group_diff(post, "x"), "distance_metric")
+  expect_equal(unclass(group_diff(post, kl_metric()))[["Feature_1"]], unclass(group_diff(post[["Feature_1"]], kl_metric())),
+               ignore_attr = TRUE)
+})
+
+test_that("a group absent from a Feature gives NA in its row and column, recorded as skipped", {
+  d <- feats(nb_group = 3)
+  d <- d[!(d$Feature == "Feature_2" & d$Group == "3"), ]
+  gd <- compute_group_diff(posterior_mean(d, kern_f()), wasserstein_metric())
+  m <- unclass(gd)[["Feature_2"]]
+  expect_equal(rownames(m), c("1", "2", "3"))
+  expect_true(all(is.na(m["3", ])) && all(is.na(m[, "3"])))
+  expect_false(anyNA(m[c("1", "2"), c("1", "2")]))
+  expect_false(anyNA(unclass(gd)[["Feature_1"]]))
+  expect_equal(gd$log$type, "skipped")
+  expect_match(gd$log$message, "group '3' is absent")
+  expect_identical(gd$log$Feature, "Feature_2")
+})
+
+test_that("a Feature missing from the posteriors is recorded as skipped in the comparison", {
+  post <- posterior_mean(zero_var())
+  gd <- group_diff(post)
+  expect_named(gd, c("Feature_1", "Feature_3"))
+  expect_identical(gd$log$Feature, "Feature_2")
+  expect_match(gd$log$message, "no posterior for this Feature")
+  expect_equal(gd$features, c("Feature_1", "Feature_3", "Feature_2"))
+})
+
+test_that("a Feature whose groups cannot be compared is logged and left out", {
+  d <- feats(nb_group = 2)
+  rows <- d$Feature == "Feature_1" & d$Group == "2" & d$Input == min(d$Input[d$Feature == "Feature_1" & d$Group == "2"])
+  gd <- group_diff(posterior_mean(d[!rows, ], kern_f()))
+  expect_named(gd, c("Feature_2", "Feature_3"))
+  expect_identical(gd$log$Feature, "Feature_1")
+  expect_identical(gd$log$type, "error")
+  expect_match(gd$log$message, "do not share the same positions")
+})
+
+test_that("printing a set of comparisons: header, metric, first Features, log line", {
+  gd <- group_diff(posterior_mean(feats(nb_feature = 5), kern_f()))
+  out <- capture.output(res <- print(gd))
+  expect_match(out[1], "5 of 5 Feature\\(s\\)")
+  expect_match(out[2], "^Metric: ")
+  expect_true(any(grepl("-- Feature Feature_3 --", out)))
+  expect_false(any(grepl("-- Feature Feature_4 --", out)))
+  expect_true(any(grepl("2 more Feature", out)))
+  expect_match(out[length(out)], "log: empty")
+  expect_identical(res, gd)
+})
+
+# -- draw-based comparisons by Feature -------------------------------------------------------------------
+
+test_that("compute_multi_diff: a Feature column gives one result per Feature, even for a single Feature", {
+  post <- posterior_mean(feats(), kern_f())
+  set.seed(6); dr <- sample_posterior(post, 80)
+  md <- compute_multi_diff(dr)
+  expect_s3_class(md, "bayesomics_diff_set")
+  expect_named(md, c("Feature_1", "Feature_2", "Feature_3"))
+  one <- compute_multi_diff(dr[dr$Feature == "Feature_2", ])
+  expect_named(one, "Feature_2")
+  expect_equal(md[["Feature_2"]]$Diff_proba, one[["Feature_2"]]$Diff_proba)
+  expect_equal(md[["Feature_2"]]$Diff_mean$Feature[1], "Feature_2")
+})
+
+test_that("without a Feature column the draws-based functions keep their plain results", {
+  dr <- make_draws(c("G1", "G2"), n_pos = 3, n = 50)
+  expect_named(compute_multi_diff(dr), c("Diff_proba", "Diff_mean"))
+  expect_true(is.matrix(compute_group_diff_samples(dr, energy_metric())))
+})
+
+test_that("compute_group_diff_samples by Feature: matrices named by Feature; groups absent give NA", {
+  post <- posterior_mean(feats(nb_group = 3), kern_f())
+  set.seed(7); dr <- sample_posterior(post, 60)
+  dr <- dr[!(dr$Feature == "Feature_3" & dr$Group == "3"), ]
+  ds <- compute_group_diff_samples(dr, energy_metric())
+  expect_s3_class(ds, "bayesomics_diff_set")
+  expect_false(anyNA(unclass(ds)[["Feature_1"]]))
+  expect_true(all(is.na(unclass(ds)[["Feature_3"]]["3", c("1", "2")])))
+  expect_match(ds$log$message, "group '3' is absent")
+})
+
+test_that("plot_multi_diff refuses a result with several Features and says how to choose one", {
+  post <- posterior_mean(feats(nb_group = 3), kern_f())
+  set.seed(8); md <- compute_multi_diff(sample_posterior(post, 60))
+  expect_error(plot_multi_diff(md), "one result per Feature.*plot_multi_diff\\(multi_diff\\[\\[\"Feature_1\"\\]\\]\\)")
+  expect_no_error(print(plot_multi_diff(md[["Feature_2"]])))
+})
+
+test_that("plots take one Feature of a set's draws with feature =", {
+  post <- posterior_mean(feats(nb_group = 3), kern_f())
+  set.seed(9); dr <- sample_posterior(post, 50)
+  expect_error(plot_distrib(dr), "several Features")
+  expect_s3_class(plot_distrib(dr, feature = "Feature_2"), "bayesomics_plots")
+  expect_s3_class(plot_posterior_mean(dr, feature = "Feature_3"), "ggplot")
+})
+
+test_that("the whole pipeline on several Features and Blocks: fit, posterior, draws, comparisons", {
+  d <- blocked_for_loop()
+  fit <- fit_kernel(d, kern_f())
+  post <- posterior_mean(d, fit)
+  gd <- group_diff(post)
+  expect_named(gd, c("Feature_1", "Feature_2"))
+  dr <- sample_posterior(post, 30)
+  expect_named(dr, c("Feature", "Block", "Group", "Input", "Iter", "Draw"))
+  md <- compute_multi_diff(dr)
+  expect_equal(md[["Feature_1"]]$Diff_proba$Nb_position, 0:5)
+})
+

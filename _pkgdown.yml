@@ -37,6 +37,7 @@ reference:
     contents:
       - fit_kernel
       - fit_block_posterior
+      - print.bayesomics_fit_set
 
   - title: Posterior
     contents:
@@ -45,6 +46,7 @@ reference:
       - get_muk_block
       - get_sigmak_block
       - print.bayesomics_posterior
+      - print.bayesomics_posterior_set
 
   - title: Differential analysis
     contents:
@@ -53,6 +55,7 @@ reference:
       - compute_group_diff_samples
       - compute_multi_diff
       - print.group_diff_result
+      - print.bayesomics_diff_set
 
   - title: Distance metrics
     contents:

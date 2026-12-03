@@ -20,7 +20,11 @@ the underlying matrix operations if the number of groups exceeds this. Defaults 
 exceeds this. Defaults to \code{500}.}
 }
 \value{
-A square matrix of metric values, one row/column per group. The
+With a \code{Feature} column in the data (a set of posteriors), a list named by
+Feature of the matrices described next, with \code{$log} (see
+\code{\link{print.bayesomics_diff_set}}); a group absent from a Feature gives \code{NA}
+in its row and column. Otherwise, a square matrix of metric values, one row/column per
+group. The
 diagonal is each group's self-comparison value (computed via
 \code{evaluate_metric}, so it is \code{1} for \code{\link{ovl_metric}}
 and \code{0} for distance-like metrics, without special-casing). For

@@ -7,7 +7,9 @@
 sample_posterior(results, n = 500)
 }
 \arguments{
-\item{results}{The object returned by \code{\link{posterior_mean}}.}
+\item{results}{The object returned by \code{\link{posterior_mean}}: one posterior or, for
+data with a \code{Feature} column, the posteriors of all the Features (their draws are
+stacked in one table).}
 
 \item{n}{Number of draws per group (default 500).}
 }

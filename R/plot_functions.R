@@ -815,8 +815,9 @@ build_multi_diff_heatmap <- function(multi_diff, list_groups, digits = 2) {
 #'     not part of the stacked page, e.g. \code{plot_multi_diff(multi_diff)$pairs[["1_vs_2"]]}.
 #' }
 #'
-#' @param multi_diff A list from \code{\link{compute_multi_diff}}, with elements
-#'   \code{Diff_proba} and \code{Diff_mean}.
+#' @param multi_diff The result of \code{\link{compute_multi_diff}} for one Feature: a list with
+#'   elements \code{Diff_proba} and \code{Diff_mean} (when the draws have a \code{Feature}
+#'   column the result has one such list per Feature: give \code{multi_diff[["<Feature>"]]}).
 #' @param plot_mean Whether to add the posterior mean against the input, coloured by group
 #'   (see \code{\link{plot_posterior_mean}}). Defaults to \code{TRUE}.
 #' @param cumulative Whether each pair panel shows the cumulative distribution (\code{TRUE}) or
@@ -830,10 +831,17 @@ build_multi_diff_heatmap <- function(multi_diff, list_groups, digits = 2) {
 #' kern <- keRnel::variance_kernel(variance = 1) * keRnel::se_kernel(length_scale = 1)
 #' posterior <- posterior_mean(data, kern)
 #' draws <- sample_posterior(posterior, n = 500)
-#' out <- plot_multi_diff(compute_multi_diff(draws))
+#' multi_diff <- compute_multi_diff(draws)          # one result per Feature
+#' out <- plot_multi_diff(multi_diff[["Feature_1"]])  # plots handle one Feature
 #' out              # the heatmap and the mean plot, stacked
 #' out$pairs[["1_vs_2"]]  # one pair in detail
 plot_multi_diff <- function(multi_diff, plot_mean = TRUE, cumulative = FALSE) {
+
+  if (inherits(multi_diff, "bayesomics_diff_set")) {
+    stop("'multi_diff' has one result per Feature (", paste(utils::head(names(multi_diff), 5), collapse = ", "),
+         if (length(multi_diff) > 5) ", ..." else "",
+         "): choose one, e.g. plot_multi_diff(multi_diff[[\"", names(multi_diff)[1], "\"]]).", call. = FALSE)
+  }
 
   if (!is.list(multi_diff) || !all(c("Diff_proba", "Diff_mean") %in% names(multi_diff))) {
     stop("'multi_diff' must be the list returned by compute_multi_diff() (with 'Diff_proba' and 'Diff_mean').")

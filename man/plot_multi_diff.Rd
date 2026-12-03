@@ -7,8 +7,9 @@
 plot_multi_diff(multi_diff, plot_mean = TRUE, cumulative = FALSE)
 }
 \arguments{
-\item{multi_diff}{A list from \code{\link{compute_multi_diff}}, with elements
-\code{Diff_proba} and \code{Diff_mean}.}
+\item{multi_diff}{The result of \code{\link{compute_multi_diff}} for one Feature: a list with
+elements \code{Diff_proba} and \code{Diff_mean} (when the draws have a \code{Feature}
+column the result has one such list per Feature: give \code{multi_diff[["<Feature>"]]}).}
 
 \item{plot_mean}{Whether to add the posterior mean against the input, coloured by group
 (see \code{\link{plot_posterior_mean}}). Defaults to \code{TRUE}.}
@@ -43,7 +44,8 @@ data <- simu_db(nb_position = 8, nb_group = 3, nb_sample = 5, diff_group = 5)
 kern <- keRnel::variance_kernel(variance = 1) * keRnel::se_kernel(length_scale = 1)
 posterior <- posterior_mean(data, kern)
 draws <- sample_posterior(posterior, n = 500)
-out <- plot_multi_diff(compute_multi_diff(draws))
+multi_diff <- compute_multi_diff(draws)          # one result per Feature
+out <- plot_multi_diff(multi_diff[["Feature_1"]])  # plots handle one Feature
 out              # the heatmap and the mean plot, stacked
 out$pairs[["1_vs_2"]]  # one pair in detail
 }
