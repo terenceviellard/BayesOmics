@@ -50,72 +50,190 @@ theme_bayesomics <- function() {
     )
 }
 
-## Shared computation behind every density-of-the-difference panel: extracts
-## the (group1) or (group1 - group2) sample vector for `id`, its density, and
-## the credible-interval shading data frame. Factored out so the single-pair
-## plot (build_single_distrib) and the multi-pair facets
-## (build_faceted_pairs_distrib) compute it identically.
+## ===========================================================================
+## Draws handling shared by every plot of a table of draws
+## (the output of sample_posterior(): Group, inputs, Iter, Draw).
+## ===========================================================================
+
+## Validates a table of draws, selects one Feature, and adds a hidden `.pos` column holding
+## the internal position id of every row (same text as the names of `muk`).
 #' @noRd
-compute_pair_distrib <- function(sample_distrib, group1, group2, id, prob_CI) {
-  db <- sample_distrib %>%
-    dplyr::filter(.data$ID %in% id) %>%
-    dplyr::filter(.data$Group == group1) %>%
-    dplyr::pull(.data$Sample)
+prepare_plot_draws <- function(draws, feature = NULL) {
+  if (!is.data.frame(draws)) {
+    stop("'draws' must be the data frame returned by sample_posterior().", call. = FALSE)
+  }
+  needed <- c("Group", "Iter", "Draw")
+  if (!all(needed %in% names(draws))) {
+    stop("The following columns are missing: ", paste(setdiff(needed, names(draws)), collapse = ", "),
+         " (a table of draws comes from sample_posterior()).", call. = FALSE)
+  }
+  fcol <- names(draws)[tolower(names(draws)) == "feature"]
+  if (length(fcol)) {
+    vals <- unique(as.character(draws[[fcol[1]]]))
+    if (is.null(feature)) {
+      if (length(vals) > 1) {
+        stop("'draws' contains several Features (", paste(utils::head(vals, 5), collapse = ", "),
+             if (length(vals) > 5) ", ..." else "", "): choose one with feature = ...", call. = FALSE)
+      }
+    } else {
+      if (!as.character(feature) %in% vals) {
+        stop("Feature '", feature, "' not found in 'draws'; available: ",
+             paste(utils::head(vals, 8), collapse = ", "), ".", call. = FALSE)
+      }
+      draws <- draws[as.character(draws[[fcol[1]]]) == as.character(feature), , drop = FALSE]
+    }
+  } else if (!is.null(feature)) {
+    stop("'feature' was given but 'draws' has no Feature column.", call. = FALSE)
+  }
+  draws$Group <- as.character(draws$Group)
+  draws$.pos  <- draw_row_ids(draws)
+  draws
+}
 
-  bar <- mean(db)
+#' @noRd
+.same_number <- function(x, v) abs(x - v) <= 1e-9 * pmax(1, abs(v))
 
-  if (!is.null(group2)) {
-    db2 <- sample_distrib %>%
-      dplyr::filter(.data$ID %in% id) %>%
-      dplyr::filter(.data$Group == group2) %>%
-      dplyr::pull(.data$Sample)
+## Picks ONE position of the draws. `position` is NULL (the first position), a number (the
+## value of the single input), a text (the exact label, e.g. "Input_day=14"), or a named list
+## of input values (list(Input_day = 14, Input_pos = 1)). Returns the one-row positions table
+## (columns .id, inputs, label); an error lists the candidates when nothing or several match.
+#' @noRd
+resolve_position <- function(draws, position = NULL) {
+  pos <- draw_positions(draws)
+  if (is.null(position)) return(pos[1, , drop = FALSE])
+  inputs <- draws_input_cols(draws)
+  if (!length(inputs)) {
+    stop("'position' was given but 'draws' has no input column (univariate analysis).", call. = FALSE)
+  }
+  show <- function(labels) paste0(paste(utils::head(labels, 8), collapse = "; "),
+                                  if (length(labels) > 8) "; ..." else "")
 
-    db <- db - db2
+  if (is.character(position) && length(position) == 1 && is.null(names(position))) {
+    hit <- pos$label == position
+  } else if (is.list(position) || (is.numeric(position) && !is.null(names(position)))) {
+    position <- as.list(position)
+    if (is.null(names(position)) || any(!nzchar(names(position)))) {
+      stop("'position' as a list must be named by input, e.g. list(", inputs[1], " = 1).", call. = FALSE)
+    }
+    idx <- match(tolower(names(position)), tolower(inputs))
+    if (anyNA(idx)) {
+      stop("Unknown input name(s) in 'position': ", paste(names(position)[is.na(idx)], collapse = ", "),
+           ". Available inputs: ", paste(inputs, collapse = ", "), ".", call. = FALSE)
+    }
+    hit <- Reduce(`&`, lapply(seq_along(position), function(k) .same_number(pos[[inputs[idx[k]]]], position[[k]])))
+  } else if (is.numeric(position) && length(position) == 1) {
+    if (length(inputs) != 1) {
+      stop("'position' is a single number but there are several inputs (", paste(inputs, collapse = ", "),
+           "): use a named list, e.g. list(", inputs[1], " = ", position, ", ...).", call. = FALSE)
+    }
+    hit <- .same_number(pos[[inputs]], position)
+  } else {
+    stop("'position' must be a number (one input), a label such as \"", pos$label[1],
+         "\", or a named list of input values.", call. = FALSE)
+  }
+  if (!any(hit)) {
+    stop("No position matches 'position'. Available positions: ", show(pos$label), ".", call. = FALSE)
+  }
+  if (sum(hit) > 1) {
+    stop("'position' matches ", sum(hit), " positions (", show(pos$label[hit]), "): give more inputs.", call. = FALSE)
+  }
+  pos[hit, , drop = FALSE]
+}
+
+## The draws of a group at one position, ordered by Iter (columns Iter, Draw).
+#' @noRd
+draws_at <- function(draws, group, pos_id) {
+  sub <- draws[draws$Group == group & draws$.pos == pos_id, c("Iter", "Draw"), drop = FALSE]
+  if (!nrow(sub)) stop("No draws for group '", group, "' at this position.", call. = FALSE)
+  sub[order(sub$Iter), , drop = FALSE]
+}
+
+## Two groups' draws at one position, paired by Iter (so differences are differences of
+## joint draws, whatever the row order).
+#' @noRd
+pair_draws_at <- function(draws, group1, group2, pos_id) {
+  a <- draws_at(draws, group1, pos_id)
+  b <- draws_at(draws, group2, pos_id)
+  if (!identical(a$Iter, b$Iter)) {
+    stop("Groups '", group1, "' and '", group2, "' have different draws (Iter values): compare groups ",
+         "drawn by a single sample_posterior() call.", call. = FALSE)
+  }
+  list(x1 = a$Draw, x2 = b$Draw)
+}
+
+## Resolves the common arguments of the per-position plots: the validated draws, the selected
+## position (.id and label) and the sorted groups.
+#' @noRd
+plot_setup <- function(draws, position, feature) {
+  d   <- prepare_plot_draws(draws, feature)
+  pos <- resolve_position(d, position)
+  list(draws = d, pos_id = pos$.id, pos_label = pos$label, groups = sort(unique(d$Group)))
+}
+
+## Result of a multi-group overview: the plots are kept separate (so each can be extracted,
+## modified or saved) and printing stacks them on one page.
+#' @noRd
+new_bayesomics_plots <- function(plots) structure(plots, class = c("bayesomics_plots", "list"))
+
+#' Print a set of BayesOmics plots
+#'
+#' Stacks the ggplot elements of the set (for example \code{$heatmap}, \code{$pairs} and \code{$mean}
+#' returned by \code{\link{plot_distrib}} with more than two groups) on one page. Each element
+#' remains an ordinary \code{ggplot} object.
+#'
+#' @param x A \code{bayesomics_plots} object.
+#' @param ... Unused.
+#' @return \code{x}, invisibly.
+#' @export
+print.bayesomics_plots <- function(x, ...) {
+  ## Only the ggplot elements are stacked (an element that is a list of plots, such as the
+  ## `$pairs` of plot_multi_diff(), stays available but is not part of the page).
+  plots <- Filter(function(p) inherits(p, "ggplot"), unclass(x))
+  gridExtra::grid.arrange(grobs = plots, ncol = 1)
+  invisible(x)
+}
+
+## Shared computation behind every density-of-the-difference panel: the (group1) or
+## (group1 - group2) draws at one position, their density, and the credible-interval shading.
+#' @noRd
+compute_pair_distrib <- function(draws, group1, group2, pos_id, prob_CI) {
+  if (is.null(group2)) {
+    db  <- draws_at(draws, group1, pos_id)$Draw
+    bar <- mean(db)
+  } else {
+    p   <- pair_draws_at(draws, group1, group2, pos_id)
+    db  <- p$x1 - p$x2
     bar <- 0
   }
-
   dens <- stats::density(db, n = 5000)
-  CI <- stats::quantile(db, prob = c((1 - prob_CI) / 2, (1 + prob_CI) / 2))
-
+  CI   <- stats::quantile(db, prob = c((1 - prob_CI) / 2, (1 + prob_CI) / 2))
   db_plot <- tibble::tibble(x = dens$x, y = dens$y) %>%
     dplyr::mutate(quant = factor(findInterval(.data$x, CI)))
-
   list(db = db, bar = bar, db_plot = db_plot)
 }
 
-## Empirical overlapping coefficient between two 1-D samples: the area of
-## intersection of their density estimates, evaluated on a shared grid. Used
-## to rank group pairs by how differentiated they are for a given id.
+## The ONE empirical overlap computation of the package's plots: the area of intersection of
+## the density estimates of two 1-D samples, evaluated on a shared grid.
 #' @noRd
-estimate_overlap_1d <- function(x, y, n = 512) {
+empirical_overlap <- function(x, y, n = 512) {
   rng <- range(c(x, y))
-  dx <- stats::density(x, from = rng[1], to = rng[2], n = n)
-  dy <- stats::density(y, from = rng[1], to = rng[2], n = n)
-  overlap_y <- pmin(dx$y, dy$y)
-  area <- sum((overlap_y[-1] + overlap_y[-n]) / 2 * diff(dx$x))
-  min(max(area, 0), 1)
+  d1  <- stats::density(x, from = rng[1], to = rng[2], n = n)
+  d2  <- stats::density(y, from = rng[1], to = rng[2], n = n)
+  overlap_y <- pmin(d1$y, d2$y)
+  area <- sum((overlap_y[-1] + overlap_y[-n]) / 2 * diff(d1$x))
+  list(ov = min(max(area, 0), 1), d1 = d1, d2 = d2, overlap_y = overlap_y)
 }
 
 #' @noRd
-compute_pairwise_overlap <- function(sample_distrib, id, groups) {
+compute_pairwise_overlap <- function(draws, pos_id, groups) {
   k <- length(groups)
   mat <- diag(k)
   rownames(mat) <- colnames(mat) <- groups
   if (k < 2) return(mat)
-
-  samples_by_group <- stats::setNames(
-    lapply(groups, function(g) {
-      sample_distrib %>%
-        dplyr::filter(.data$ID %in% id) %>%
-        dplyr::filter(.data$Group == g) %>%
-        dplyr::pull(.data$Sample)
-    }),
-    groups
-  )
-
+  samples <- stats::setNames(lapply(groups, function(g) draws_at(draws, g, pos_id)$Draw), groups)
   for (i in seq_len(k - 1)) {
     for (j in seq(i + 1, k)) {
-      ov <- estimate_overlap_1d(samples_by_group[[i]], samples_by_group[[j]])
+      ov <- empirical_overlap(samples[[i]], samples[[j]])$ov
       mat[i, j] <- ov
       mat[j, i] <- ov
     }
@@ -124,108 +242,60 @@ compute_pairwise_overlap <- function(sample_distrib, id, groups) {
 }
 
 #' @noRd
-build_single_distrib <- function(
-    sample_distrib,
-    group1,
-    group2,
-    id,
-    prob_CI,
-    show_prob,
-    mean_bar,
-    index_group1,
-    index_group2
-){
-
-  ## Retrieve the name of the first group in 'sample_distrib' if needed
-  if(is.null(group1)){
-    group1 = sample_distrib$Group[1]
-  }
-
-  info <- compute_pair_distrib(sample_distrib, group1, group2, id, prob_CI)
+build_single_distrib <- function(draws, group1, group2, pos_id, prob_CI, show_prob, mean_bar,
+                                 index_group1, index_group2) {
+  info <- compute_pair_distrib(draws, group1, group2, pos_id, prob_CI)
   db <- info$db
   bar <- info$bar
   db_plot <- info$db_plot
 
-  ## Define the name of index for the label of group1
-  if(is.null(index_group1)){
-    index_group1 = group1
-  }
-  ## Define the name of index for the label of group2
-  if(is.null(index_group2)){
-    index_group2 = group2
-  }
+  if (is.null(index_group1)) index_group1 <- group1
+  if (is.null(index_group2)) index_group2 <- group2
 
-  gg = ggplot2::ggplot(db_plot) +
+  gg <- ggplot2::ggplot(db_plot) +
     ggplot2::geom_ribbon(
-      ggplot2::aes(x = .data$x,
-                   y = .data$y,
-                   ymin=0,
-                   ymax=.data$y,
-                   fill = .data$quant)
+      ggplot2::aes(x = .data$x, y = .data$y, ymin = 0, ymax = .data$y, fill = .data$quant)
     ) +
-    ggplot2::ylab('Density') +
-    ggplot2::scale_fill_manual(values=c(.bo_tail, .bo_centre, .bo_tail)) +
+    ggplot2::ylab("Density") +
+    ggplot2::scale_fill_manual(values = c(.bo_tail, .bo_centre, .bo_tail)) +
     theme_bayesomics() +
-    ggplot2::theme(legend.position="none")
+    ggplot2::theme(legend.position = "none")
 
-  if(mean_bar){
-    gg = gg + ggplot2::geom_vline(xintercept = bar, color = .bo_line)
+  if (mean_bar) {
+    gg <- gg + ggplot2::geom_vline(xintercept = bar, color = .bo_line)
   }
 
-  if(is.null(group2)){
-    ## Add the adequate label for the x-axis
-    gg = gg + ggplot2::xlab( bquote(mu[.(index_group1)]) )
+  if (is.null(group2)) {
+    gg <- gg + ggplot2::xlab(bquote(mu[.(index_group1)]))
   } else {
-    ## Add the adequate label for the x-axis
-    gg = gg + ggplot2::xlab(bquote(mu[.(index_group1)] - mu[.(index_group2)]))
-    ## Add probabilities of the group comparison if required
-    if( show_prob == TRUE ){
-      p_inf = (sum(db<0)/length(db)) %>% round(2) %>% as.character()
-      p_sup = (sum(db>0)/length(db)) %>% round(2) %>% as.character()
-      exp_l = bquote(P(mu[.(index_group1)] <= mu[.(index_group2)]) == .(p_inf))
-      exp_r = bquote(P(mu[.(index_group1)] >= mu[.(index_group2)]) == .(p_sup))
-
-      ## Anchored at the panel corners (-Inf/Inf) rather than at `bar` --
-      ## anchoring at `bar` clips the right-hand label whenever the two
-      ## groups are well separated and `bar` (0) sits near the panel edge.
-      gg = gg +
+    gg <- gg + ggplot2::xlab(bquote(mu[.(index_group1)] - mu[.(index_group2)]))
+    if (show_prob) {
+      p_inf <- (sum(db < 0) / length(db)) %>% round(2) %>% as.character()
+      p_sup <- (sum(db > 0) / length(db)) %>% round(2) %>% as.character()
+      exp_l <- bquote(P(mu[.(index_group1)] <= mu[.(index_group2)]) == .(p_inf))
+      exp_r <- bquote(P(mu[.(index_group1)] >= mu[.(index_group2)]) == .(p_sup))
+      ## Anchored at the panel corners (-Inf/Inf) rather than at `bar`: anchoring at `bar`
+      ## clips the right-hand label whenever the groups are well separated.
+      gg <- gg +
         ggplot2::geom_label(
           data = tibble::tibble(x = -Inf),
-          ggplot2::aes(
-            x = .data$x,
-            y = Inf,
-            label = deparse(exp_l)
-          ),
-          parse = TRUE,
-          size = 4,
-          hjust=0,
-          vjust=1) +
+          ggplot2::aes(x = .data$x, y = Inf, label = deparse(exp_l)),
+          parse = TRUE, size = 4, hjust = 0, vjust = 1) +
         ggplot2::geom_label(
           data = tibble::tibble(x = Inf),
-          ggplot2::aes(
-            x = .data$x,
-            y = Inf,
-            label = deparse(exp_r)
-          ),
-          parse = TRUE,
-          size = 4,
-          hjust=1,
-          vjust=1)
+          ggplot2::aes(x = .data$x, y = Inf, label = deparse(exp_r)),
+          parse = TRUE, size = 4, hjust = 1, vjust = 1)
     }
   }
-  return(gg)
+  gg
 }
 
-## One ggplot, faceted by group pair, for a curated *subset* of pairs (e.g.
-## the top_n_pairs most differentiated ones). Unlike pasting together N
-## independent build_single_distrib() panels with gridExtra::grid.arrange(),
-## this shares a single legend/scale across all facets, which is both cleaner
-## and avoids the panel count growing as O(k^2) being mistaken for "more
-## information" -- it stays a single, constant-size ggplot object.
+## One ggplot, faceted by group pair, for a curated subset of pairs (e.g. the top_n_pairs most
+## differentiated). It shares one legend/scale across facets and stays a constant-size object.
 #' @noRd
-build_faceted_pairs_distrib <- function(sample_distrib, pairs, id, prob_CI, show_prob, mean_bar) {
+build_faceted_pairs_distrib <- function(draws, pairs, pos_id, prob_CI, show_prob, mean_bar) {
   panels <- lapply(pairs, function(p) {
-    info <- compute_pair_distrib(sample_distrib, p[1], p[2], id, prob_CI)
+    info <- compute_pair_distrib(draws, p[1], p[2], pos_id, prob_CI)
     db_plot <- info$db_plot
     db_plot$pair <- paste0(p[1], " vs ", p[2])
     db <- info$db
@@ -238,7 +308,6 @@ build_faceted_pairs_distrib <- function(sample_distrib, pairs, id, prob_CI, show
       group2  = p[2]
     )
   })
-
   combined <- do.call(rbind, lapply(panels, `[[`, "db_plot"))
 
   gg <- ggplot2::ggplot(combined, ggplot2::aes(x = .data$x, y = .data$y)) +
@@ -250,9 +319,7 @@ build_faceted_pairs_distrib <- function(sample_distrib, pairs, id, prob_CI, show
     theme_bayesomics() +
     ggplot2::theme(legend.position = "none")
 
-  if (mean_bar) {
-    gg <- gg + ggplot2::geom_vline(xintercept = 0, color = .bo_line)
-  }
+  if (mean_bar) gg <- gg + ggplot2::geom_vline(xintercept = 0, color = .bo_line)
 
   if (show_prob) {
     label_df <- do.call(rbind, lapply(panels, function(pp) {
@@ -260,7 +327,6 @@ build_faceted_pairs_distrib <- function(sample_distrib, pairs, id, prob_CI, show
       exp_r <- bquote(P(mu[.(pp$group1)] >= mu[.(pp$group2)]) == .(pp$p_sup))
       tibble::tibble(pair = pp$pair, label_l = deparse(exp_l), label_r = deparse(exp_r))
     }))
-
     gg <- gg +
       ggplot2::geom_label(
         data = label_df, ggplot2::aes(x = -Inf, y = Inf, label = .data$label_l),
@@ -271,117 +337,122 @@ build_faceted_pairs_distrib <- function(sample_distrib, pairs, id, prob_CI, show
         parse = TRUE, size = 3, hjust = 1, vjust = 1, inherit.aes = FALSE
       )
   }
-
   gg
 }
 
-#' @title Plot the posterior mean as a function of id
+## ===========================================================================
+## Posterior mean as a function of the input
+## ===========================================================================
+
+#' @title Plot the posterior mean as a function of the input
 #'
 #' @description
-#' Display, for every id present in \code{sample_distrib}, the posterior mean
-#' of its distribution (averaged over the drawn samples), coloured by group.
-#' This gives a region-wide view of the posterior profile (e.g. one point per
-#' CpG site in a methylation analysis), complementing the per-id distribution
-#' plots produced by \code{plot_distrib()}.
+#' Display the posterior mean of every group (the mean of its draws) against the input, one
+#' coloured line with points per group. This is a region-wide view of the posterior profile,
+#' complementing the per-position distribution plots of \code{\link{plot_distrib}}.
 #'
-#' @param sample_distrib A data frame, typically coming from the
-#'    \code{sample_posterior()} function, containing the following columns:
-#'    \code{ID}, \code{Group} and \code{Sample}. This argument should
-#'    contain the empirical posterior distributions to be summarized.
+#' With several inputs, the first one (or \code{input}) is on the x-axis and there is one
+#' panel per value of the others. In a univariate analysis (no input column) there is one
+#' point per group.
 #'
-#' @return A \code{ggplot} object, with one point per (id, group) pair, the
-#'    id on the y-axis, the posterior mean on the x-axis, and colour
-#'    indicating the group.
+#' @param draws A data frame from \code{\link{sample_posterior}}.
+#' @param feature The Feature to plot, when \code{draws} contains several. Not needed
+#'   otherwise.
+#' @param input Name of the input column for the x-axis (not case-sensitive). Default: the
+#'   first input.
+#'
+#' @return A \code{ggplot} object.
 #' @export
 #'
 #' @examples
-#' data <- simu_db(nb_id = 8, nb_group = 2, nb_sample = 5)
+#' data <- simu_db(nb_position = 8, nb_group = 2, nb_sample = 5)
 #' kern <- keRnel::variance_kernel(variance = 1) * keRnel::se_kernel(length_scale = 1)
 #' posterior <- posterior_mean(data, kern)
-#' samples <- sample_posterior(posterior, n = 500)
-#' plot_posterior_mean(samples)
-plot_posterior_mean <- function(sample_distrib){
+#' draws <- sample_posterior(posterior, n = 500)
+#' plot_posterior_mean(draws)
+plot_posterior_mean <- function(draws, feature = NULL, input = NULL) {
+  d <- prepare_plot_draws(draws, feature)
+  keys <- c(draws_input_cols(d), "Group")
+  mean_db <- d %>%
+    dplyr::group_by(dplyr::across(dplyr::all_of(keys))) %>%
+    dplyr::summarise(Mean = mean(.data$Draw), .groups = "drop")
+  build_posterior_mean_plot(mean_db, input)
+}
 
-  required_cols <- c("ID", "Group", "Sample")
-  if(!all(required_cols %in% names(sample_distrib))){
-    stop(paste0("The following columns are missing: ",
-                paste(setdiff(required_cols, names(sample_distrib)), collapse = ", ")))
+## Shared by plot_posterior_mean() and plot_multi_diff()'s mean panel: both have a table of
+## means (input columns, Group, Mean) on hand, so the plot assembly is factored out once.
+#' @noRd
+build_posterior_mean_plot <- function(mean_db, input = NULL) {
+  inputs   <- draws_input_cols(mean_db)
+  n_groups <- length(unique(mean_db$Group))
+  colours  <- bo_discrete_colours(n_groups)
+
+  if (!length(inputs)) {
+    return(
+      ggplot2::ggplot(mean_db, ggplot2::aes(x = factor(.data$Group), y = .data$Mean, colour = factor(.data$Group))) +
+        ggplot2::geom_point(size = 2.5) +
+        ggplot2::xlab("Group") + ggplot2::ylab("Posterior mean") +
+        theme_bayesomics() +
+        ggplot2::scale_colour_manual(values = colours, name = "Group")
+    )
   }
 
-  mean_db = sample_distrib %>%
-    dplyr::group_by(.data$ID, .data$Group) %>%
-    dplyr::summarise(Mean = mean(.data$Sample), .groups = "drop")
+  x <- if (is.null(input)) inputs[1] else inputs[match(tolower(input), tolower(inputs))]
+  if (is.na(x)) {
+    stop("Unknown input '", input, "'. Available inputs: ", paste(inputs, collapse = ", "), ".", call. = FALSE)
+  }
+  others <- setdiff(inputs, x)
 
-  build_posterior_mean_plot(mean_db)
-}
-
-## Shared by plot_posterior_mean() and plot_multi_diff()'s mean panel: both
-## have a mean_db with ID/Group/Mean columns on hand (the former computes it
-## from raw samples, the latter already has it as compute_multi_diff()'s
-## Diff_mean), so the actual plot assembly is factored out once.
-#' @noRd
-build_posterior_mean_plot <- function(mean_db) {
-  n_groups <- length(unique(mean_db$Group))
-
-  ggplot2::ggplot(mean_db) +
-    ggplot2::geom_point(
-      ggplot2::aes(x = .data$Mean, y = .data$ID, col = factor(.data$Group))
-    ) +
-    ggplot2::xlab('Posterior Mean') +
+  gg <- ggplot2::ggplot(
+    mean_db,
+    ggplot2::aes(x = .data[[x]], y = .data$Mean, colour = factor(.data$Group), group = factor(.data$Group))
+  ) +
+    ggplot2::geom_line(linewidth = 0.5) +
+    ggplot2::geom_point() +
+    ggplot2::xlab(x) + ggplot2::ylab("Posterior mean") +
     theme_bayesomics() +
-    ggplot2::scale_colour_manual(values = bo_discrete_colours(n_groups), name = "Group")
+    ggplot2::scale_colour_manual(values = colours, name = "Group")
+  if (length(others)) gg <- gg + ggplot2::facet_wrap(others, labeller = ggplot2::label_both)
+  gg
 }
+
+## ===========================================================================
+## Per-position plots
+## ===========================================================================
 
 #' @title Plot a heatmap of pairwise group overlap coefficients
 #'
 #' @description
-#' For a given id, compute and display an empirical overlapping coefficient
-#' (the area of intersection of the two groups' posterior density estimates)
-#' between every pair of groups present in \code{sample_distrib}, as a
-#' group x group heatmap. This gives a single, constant-size overview of how
-#' differentiated every pair of groups is for that id, regardless of how many
-#' groups are present -- unlike a full grid of one density panel per pair,
-#' which grows as the number of groups squared and becomes illegible.
+#' At one position, compute and display an empirical overlapping coefficient (the area of
+#' intersection of the two groups' posterior density estimates) between every pair of groups,
+#' as a group x group heatmap. It gives a constant-size overview of how differentiated every
+#' pair is at that position, whatever the number of groups.
 #'
-#' @param sample_distrib A data frame, typically coming from the
-#'    \code{sample_posterior()} function, containing the following columns:
-#'    \code{ID}, \code{Group} and \code{Sample}.
-#' @param id A character string, the id for which pairwise overlaps are
-#'    computed. If NULL (default), only the first id appearing in
-#'    \code{sample_distrib} is used.
-#' @param digits Number of decimal digits used when displaying the overlap
-#'    coefficient on each tile. Defaults to \code{2}.
+#' @param draws A data frame from \code{\link{sample_posterior}}.
+#' @param position The position to plot: \code{NULL} (default, the first one), a number (the
+#'   value of the single input), a label such as \code{"Input_day=14"}, or a named list of
+#'   input values, \code{list(Input_day = 14, Input_pos = 1)}.
+#' @param feature The Feature to plot, when \code{draws} contains several.
+#' @param digits Number of decimal digits shown on each tile. Defaults to \code{2}.
 #'
-#' @return A \code{ggplot} object: a tiled heatmap of groups x groups, filled
-#'    by the estimated overlapping coefficient (1 = identical distributions,
-#'    0 = fully separated).
+#' @return A \code{ggplot} object: a tiled heatmap of groups x groups, filled by the
+#'   overlapping coefficient (1 = identical distributions, 0 = fully separated).
 #' @export
 #'
 #' @examples
-#' data <- simu_db(nb_id = 8, nb_group = 4, nb_sample = 5, diff_group = 4)
+#' data <- simu_db(nb_position = 8, nb_group = 4, nb_sample = 5, diff_group = 4)
 #' kern <- keRnel::variance_kernel(variance = 1) * keRnel::se_kernel(length_scale = 1)
 #' posterior <- posterior_mean(data, kern)
-#' samples <- sample_posterior(posterior, n = 500)
-#' plot_group_overlap_heatmap(samples, id = unique(samples$ID)[1])
-plot_group_overlap_heatmap <- function(sample_distrib, id = NULL, digits = 2){
+#' draws <- sample_posterior(posterior, n = 500)
+#' plot_group_overlap_heatmap(draws, position = unique(draws$Input)[1])
+plot_group_overlap_heatmap <- function(draws, position = NULL, feature = NULL, digits = 2) {
+  s <- plot_setup(draws, position, feature)
+  heatmap_overlap(s$draws, s$pos_id, s$pos_label, s$groups, digits)
+}
 
-  required_cols <- c("ID", "Group", "Sample")
-  if(!all(required_cols %in% names(sample_distrib))){
-    stop(paste0("The following columns are missing: ",
-                paste(setdiff(required_cols, names(sample_distrib)), collapse = ", ")))
-  }
-
-  if(is.null(id)){
-    id = sample_distrib$ID %>% unique() %>% utils::head(1)
-  }
-  if(length(id) > 1){
-    warning("Multiple IDs provided to plot_group_overlap_heatmap; only '", id[1], "' will be displayed.")
-    id <- id[1]
-  }
-
-  groups <- sample_distrib$Group %>% unique() %>% sort()
-  mat <- compute_pairwise_overlap(sample_distrib, id, groups)
-
+#' @noRd
+heatmap_overlap <- function(draws, pos_id, pos_label, groups, digits = 2) {
+  mat  <- compute_pairwise_overlap(draws, pos_id, groups)
   long <- as.data.frame(as.table(mat), stringsAsFactors = FALSE)
   names(long) <- c("Group1", "Group2", "Overlap")
 
@@ -389,7 +460,7 @@ plot_group_overlap_heatmap <- function(sample_distrib, id = NULL, digits = 2){
     ggplot2::geom_tile(color = "white") +
     ggplot2::geom_text(ggplot2::aes(label = sprintf(paste0("%.", digits, "f"), .data$Overlap)), size = 3) +
     ggplot2::scale_fill_gradient(low = "#F2F3F8", high = "#5E72A4", limits = c(0, 1), name = "Overlap") +
-    ggplot2::labs(title = paste0("Pairwise group overlap (id: ", id, ")"), x = NULL, y = NULL) +
+    ggplot2::labs(title = paste0("Pairwise group overlap (", pos_label, ")"), x = NULL, y = NULL) +
     theme_bayesomics() +
     ggplot2::theme(axis.text.x = ggplot2::element_text(angle = 45, hjust = 1))
 }
@@ -397,115 +468,67 @@ plot_group_overlap_heatmap <- function(sample_distrib, id = NULL, digits = 2){
 #' @title Plot each pairwise group comparison separately
 #'
 #' @description
-#' Return one difference-of-means posterior plot per pair of groups present
-#' in \code{sample_distrib}, as a named list of \code{ggplot} objects -- with
-#' no summary/selection logic, regardless of how many groups (and therefore
-#' pairs) there are. Use this when you want to inspect or save every pairwise
-#' comparison individually (e.g. in a report with one figure per pair),
-#' as opposed to \code{plot_distrib()}'s automatic top-N summary view for
-#' more than two groups.
+#' Return one difference-of-means posterior plot per pair of groups, as a named list of
+#' \code{ggplot} objects, with no summary or selection logic whatever the number of groups. Use
+#' it to inspect or save every pairwise comparison (e.g. one figure per pair in a report), as
+#' opposed to the automatic top-N summary of \code{\link{plot_distrib}}.
 #'
-#' @param sample_distrib A data frame, typically coming from the
-#'    \code{sample_posterior()} function, containing the following columns:
-#'    \code{ID}, \code{Group} and \code{Sample}.
-#' @param id A character string, the id to plot. If NULL (default), only the
-#'    first id appearing in \code{sample_distrib} is used.
-#' @param prob_CI A number, between 0 and 1, the level of the Credible
-#'    Interval. See \code{\link{plot_distrib}}.
-#' @param show_prob A boolean, whether to display the probability labels.
-#'    See \code{\link{plot_distrib}}.
-#' @param mean_bar A boolean, whether to display the vertical bar at 0.
-#'    See \code{\link{plot_distrib}}.
+#' @param draws A data frame from \code{\link{sample_posterior}}.
+#' @param position The position to plot, see \code{\link{plot_group_overlap_heatmap}}.
+#' @param feature The Feature to plot, when \code{draws} contains several.
+#' @param prob_CI A number between 0 and 1, the level of the credible interval. See
+#'   \code{\link{plot_distrib}}.
+#' @param show_prob Whether to display the probability labels. See \code{\link{plot_distrib}}.
+#' @param mean_bar Whether to display the vertical bar at 0. See \code{\link{plot_distrib}}.
 #'
 #' @return A named list of \code{ggplot} objects, one per group pair, named
-#'    \code{"<group1>_vs_<group2>"}.
+#'   \code{"<group1>_vs_<group2>"}.
 #' @export
 #'
 #' @examples
-#' data <- simu_db(nb_id = 8, nb_group = 4, nb_sample = 5, diff_group = 4)
+#' data <- simu_db(nb_position = 8, nb_group = 4, nb_sample = 5, diff_group = 4)
 #' kern <- keRnel::variance_kernel(variance = 1) * keRnel::se_kernel(length_scale = 1)
 #' posterior <- posterior_mean(data, kern)
-#' samples <- sample_posterior(posterior, n = 500)
-#' plots <- plot_distrib_each_pair(samples, id = unique(samples$ID)[1])
+#' draws <- sample_posterior(posterior, n = 500)
+#' plots <- plot_distrib_each_pair(draws, position = unique(draws$Input)[1])
 #' names(plots)
-plot_distrib_each_pair <- function(sample_distrib, id = NULL, prob_CI = 0.95,
-                                    show_prob = TRUE, mean_bar = TRUE){
-
-  required_cols <- c("ID", "Group", "Sample")
-  if(!all(required_cols %in% names(sample_distrib))){
-    stop(paste0("The following columns are missing: ",
-                paste(setdiff(required_cols, names(sample_distrib)), collapse = ", ")))
+plot_distrib_each_pair <- function(draws, position = NULL, feature = NULL, prob_CI = 0.95,
+                                   show_prob = TRUE, mean_bar = TRUE) {
+  s <- plot_setup(draws, position, feature)
+  if (length(s$groups) < 2) {
+    stop("plot_distrib_each_pair() requires at least two groups in 'draws'.", call. = FALSE)
   }
-
-  if(is.null(id)){
-    id = sample_distrib$ID %>% unique() %>% utils::head(1)
-  }
-  if(length(id) > 1){
-    warning("Multiple IDs provided to plot_distrib_each_pair; only '", id[1], "' will be displayed.")
-    id <- id[1]
-  }
-
-  groups <- sample_distrib$Group %>% unique() %>% sort()
-  if(length(groups) < 2){
-    stop("plot_distrib_each_pair() requires at least two groups in 'sample_distrib'.")
-  }
-
-  # TODO: materializes one full ggplot object per pair (O(choose(G, 2))) with
-  # no cap and no warning, unlike group_diff()'s
-  # max_groups_warn/max_dim_warn. Fine for the documented use case (2-5
-  # groups) but a direct call with many groups (e.g. 30+ dose levels) builds
-  # a large list of plots simultaneously in memory. Consider documenting in
-  # @details that plot_group_overlap_heatmap() is the safer alternative for
-  # many groups, and/or adding a similar guard-rail warning here.
-  pairs <- utils::combn(groups, 2, simplify = FALSE)
-  plots <- lapply(pairs, function(p){
-    build_single_distrib(sample_distrib, p[1], p[2], id, prob_CI, show_prob, mean_bar, NULL, NULL)
+  # One full ggplot per pair (O(choose(G, 2))), with no cap: fine for the documented use case
+  # (2-5 groups); plot_group_overlap_heatmap() is the safer overview for many groups.
+  pairs <- utils::combn(s$groups, 2, simplify = FALSE)
+  plots <- lapply(pairs, function(p) {
+    build_single_distrib(s$draws, p[1], p[2], s$pos_id, prob_CI, show_prob, mean_bar, NULL, NULL)
   })
   names(plots) <- vapply(pairs, function(p) paste0(p[1], "_vs_", p[2]), character(1))
   plots
 }
 
-## Shared computation behind build_overlap_distrib(): both groups' posterior
-## densities on a common grid, plus the pointwise minimum (the overlap region
-## that group_diff()'s OVL coefficient is the area of).
+## Both groups' posterior densities on a common grid, plus the pointwise minimum (the overlap
+## region whose area is the overlapping coefficient).
 #' @noRd
-compute_overlap_distrib <- function(sample_distrib, group1, group2, id, n = 512) {
-  x1 <- sample_distrib %>%
-    dplyr::filter(.data$ID %in% id, .data$Group == group1) %>%
-    dplyr::pull(.data$Sample)
-  x2 <- sample_distrib %>%
-    dplyr::filter(.data$ID %in% id, .data$Group == group2) %>%
-    dplyr::pull(.data$Sample)
-
-  rng <- range(c(x1, x2))
-  d1 <- stats::density(x1, from = rng[1], to = rng[2], n = n)
-  d2 <- stats::density(x2, from = rng[1], to = rng[2], n = n)
-  overlap_y <- pmin(d1$y, d2$y)
-  area <- sum((overlap_y[-1] + overlap_y[-n]) / 2 * diff(d1$x))
-  ov <- min(max(area, 0), 1)
-
+compute_overlap_distrib <- function(draws, group1, group2, pos_id, n = 512) {
+  e <- empirical_overlap(draws_at(draws, group1, pos_id)$Draw, draws_at(draws, group2, pos_id)$Draw, n = n)
   dens_df <- tibble::tibble(
-    x = c(d1$x, d2$x),
-    y = c(d1$y, d2$y),
+    x = c(e$d1$x, e$d2$x),
+    y = c(e$d1$y, e$d2$y),
     Group = rep(c(group1, group2), each = n)
   )
-  overlap_df <- tibble::tibble(x = d1$x, y = overlap_y)
-
-  list(dens_df = dens_df, overlap_df = overlap_df, ov = ov)
+  list(dens_df = dens_df, overlap_df = tibble::tibble(x = e$d1$x, y = e$overlap_y), ov = e$ov)
 }
 
-## One ggplot: both groups' posterior densities overlaid for `id`, with the
-## overlap region (pointwise minimum of the two densities) shaded -- the same
-## quantity group_diff()'s OVL coefficient measures the area of.
+## One ggplot: both groups' posterior densities overlaid, with the overlap region shaded.
 #' @noRd
-build_overlap_distrib <- function(sample_distrib, group1, group2, id) {
-  info <- compute_overlap_distrib(sample_distrib, group1, group2, id)
+build_overlap_distrib <- function(draws, group1, group2, pos_id) {
+  info <- compute_overlap_distrib(draws, group1, group2, pos_id)
   pair_colours <- c(.bo_centre, .bo_tail)
 
   ggplot2::ggplot() +
-    ## Each group's *full* density, lightly filled -- not just the shaded
-    ## overlap intersection -- so both whole distributions are readable at
-    ## a glance, not only where they intersect.
+    ## Each group's full density, lightly filled, so both whole distributions are readable.
     ggplot2::geom_area(
       data = info$dens_df,
       ggplot2::aes(x = .data$x, y = .data$y, fill = .data$Group),
@@ -535,456 +558,312 @@ build_overlap_distrib <- function(sample_distrib, group1, group2, id) {
 #' @title Plot overlaid posterior distributions and their overlap
 #'
 #' @description
-#' For a given id, plot both groups' posterior density curves on the *same*
-#' panel (unlike \code{\link{plot_distrib}}, which plots the distribution of
-#' their *difference*), with the region where the two densities overlap shaded
-#' and labelled with the OVL coefficient -- i.e. a direct visualization of the
-#' quantity \code{\link{ovl_metric}} computes.
+#' At one position, plot both groups' posterior density curves on the *same* panel (unlike
+#' \code{\link{plot_distrib}}, which plots the distribution of their *difference*), with the
+#' region where the two densities overlap shaded and labelled with the overlapping coefficient.
 #'
-#' Follows the same pairwise ("two by two") logic as
-#' \code{\link{plot_distrib_each_pair}}: for exactly two groups (given
-#' explicitly via \code{group1}/\code{group2}, or the only two present in
-#' \code{sample_distrib}), a single \code{ggplot} is returned; for more than
-#' two groups (with neither \code{group1} nor \code{group2} given), every
-#' pairwise comparison is returned as a named list of \code{ggplot} objects,
-#' one per pair.
+#' Same pairwise logic as \code{\link{plot_distrib_each_pair}}: for exactly two groups (given by
+#' \code{group1}/\code{group2}, or the only two present), a single \code{ggplot} is returned; for
+#' more than two groups (with neither given), every pairwise comparison is returned as a named
+#' list of \code{ggplot} objects.
 #'
-#' @param sample_distrib A data frame, typically coming from the
-#'    \code{sample_posterior()} function, containing the following columns:
-#'    \code{ID}, \code{Group} and \code{Sample}.
-#' @param group1 A character string, the first group to compare. If NULL
-#'    (default) and \code{group2} is also NULL, the groups are inferred from
-#'    \code{sample_distrib} (see Description).
-#' @param group2 A character string, the second group to compare. If NULL
-#'    (default), see Description.
-#' @param id A character string, the id to plot. If NULL (default), only the
-#'    first id appearing in \code{sample_distrib} is used.
+#' @param draws A data frame from \code{\link{sample_posterior}}.
+#' @param group1,group2 The groups to compare. If both are \code{NULL} (default) they are
+#'   inferred from \code{draws} (see Description).
+#' @param position The position to plot, see \code{\link{plot_group_overlap_heatmap}}.
+#' @param feature The Feature to plot, when \code{draws} contains several.
 #'
-#' @return Either a single \code{ggplot} (two groups), or a named list of
-#'    \code{ggplot} objects, one per group pair, named
-#'    \code{"<group1>_vs_<group2>"} (more than two groups).
+#' @return Either a single \code{ggplot} (two groups), or a named list of \code{ggplot} objects,
+#'   one per group pair, named \code{"<group1>_vs_<group2>"} (more than two groups).
 #' @export
 #'
 #' @examples
-#' data <- simu_db(nb_id = 8, nb_group = 2, nb_sample = 5)
+#' data <- simu_db(nb_position = 8, nb_group = 2, nb_sample = 5)
 #' kern <- keRnel::variance_kernel(variance = 1) * keRnel::se_kernel(length_scale = 1)
 #' posterior <- posterior_mean(data, kern)
-#' samples <- sample_posterior(posterior, n = 500)
-#' plot_posterior_overlap(samples, group1 = "1", group2 = "2", id = unique(samples$ID)[1])
-plot_posterior_overlap <- function(sample_distrib, group1 = NULL, group2 = NULL, id = NULL) {
-
-  required_cols <- c("ID", "Group", "Sample")
-  if (!all(required_cols %in% names(sample_distrib))) {
-    stop(paste0("The following columns are missing: ",
-                paste(setdiff(required_cols, names(sample_distrib)), collapse = ", ")))
-  }
-
-  if (is.null(id)) {
-    id <- sample_distrib$ID %>% unique() %>% utils::head(1)
-  }
-  if (length(id) > 1) {
-    warning("Multiple IDs provided to plot_posterior_overlap; only '", id[1], "' will be displayed.")
-    id <- id[1]
-  }
+#' draws <- sample_posterior(posterior, n = 500)
+#' plot_posterior_overlap(draws, group1 = "1", group2 = "2", position = unique(draws$Input)[1])
+plot_posterior_overlap <- function(draws, group1 = NULL, group2 = NULL, position = NULL, feature = NULL) {
+  s <- plot_setup(draws, position, feature)
 
   if (is.null(group1) && is.null(group2)) {
-    groups <- sample_distrib$Group %>% unique() %>% sort()
-    if (length(groups) < 2) {
-      stop("plot_posterior_overlap() requires at least two groups in 'sample_distrib'.")
+    if (length(s$groups) < 2) {
+      stop("plot_posterior_overlap() requires at least two groups in 'draws'.", call. = FALSE)
     }
-    if (length(groups) > 2) {
-      pairs <- utils::combn(groups, 2, simplify = FALSE)
-      plots <- lapply(pairs, function(p) build_overlap_distrib(sample_distrib, p[1], p[2], id))
+    if (length(s$groups) > 2) {
+      pairs <- utils::combn(s$groups, 2, simplify = FALSE)
+      plots <- lapply(pairs, function(p) build_overlap_distrib(s$draws, p[1], p[2], s$pos_id))
       names(plots) <- vapply(pairs, function(p) paste0(p[1], "_vs_", p[2]), character(1))
       return(plots)
     }
-    group1 <- groups[1]
-    group2 <- groups[2]
+    group1 <- s$groups[1]
+    group2 <- s$groups[2]
   }
-
-  build_overlap_distrib(sample_distrib, group1, group2, id)
+  if (is.null(group1) || is.null(group2)) {
+    stop("Give both 'group1' and 'group2', or neither.", call. = FALSE)
+  }
+  build_overlap_distrib(s$draws, as.character(group1), as.character(group2), s$pos_id)
 }
 
-## Constant-size multi-group overview: a pairwise-overlap heatmap (covering
-## every pair, however many groups there are) plus a faceted detail grid
-## limited to the top_n_pairs most differentiated pairs, plus (optionally)
-## the id-mean panel. Unlike the former approach of pasting one
-## build_single_distrib() panel per pair (O(k^2) panels), this always
-## produces 2 or 3 panels regardless of k.
+## Constant-size multi-group overview: a pairwise-overlap heatmap (every pair, however many
+## groups), a faceted detail grid limited to the top_n_pairs most differentiated pairs, and
+## (optionally) the posterior-mean panel -- three separate plots.
 #' @noRd
-plot_distrib_multi_group <- function(
-    sample_distrib,
-    groups,
-    id,
-    prob_CI,
-    show_prob,
-    mean_bar,
-    plot_mean,
-    top_n_pairs
-){
-  heatmap_gg <- plot_group_overlap_heatmap(sample_distrib, id)
+plot_distrib_multi_group <- function(draws, groups, pos_id, pos_label, prob_CI, show_prob, mean_bar,
+                                     plot_mean, top_n_pairs, input = NULL) {
+  heatmap_gg <- heatmap_overlap(draws, pos_id, pos_label, groups)
 
-  overlap_mat <- compute_pairwise_overlap(sample_distrib, id, groups)
-  all_pairs <- utils::combn(groups, 2, simplify = FALSE)
+  overlap_mat  <- compute_pairwise_overlap(draws, pos_id, groups)
+  all_pairs    <- utils::combn(groups, 2, simplify = FALSE)
   overlap_vals <- vapply(all_pairs, function(p) overlap_mat[p[1], p[2]], numeric(1))
   ## Ascending overlap = most differentiated pairs first.
-  ord <- order(overlap_vals)
-  n_show <- min(top_n_pairs, length(all_pairs))
-  selected_pairs <- all_pairs[ord[seq_len(n_show)]]
+  selected <- all_pairs[order(overlap_vals)[seq_len(min(top_n_pairs, length(all_pairs)))]]
 
-  grid_gg <- build_faceted_pairs_distrib(
-    sample_distrib, selected_pairs, id, prob_CI, show_prob, mean_bar
+  out <- list(
+    heatmap = heatmap_gg,
+    pairs   = build_faceted_pairs_distrib(draws, selected, pos_id, prob_CI, show_prob, mean_bar)
   )
-
-  gg_list <- list(heatmap_gg, grid_gg)
-  if(plot_mean){
-    gg_list[[length(gg_list) + 1]] <- plot_posterior_mean(sample_distrib)
+  if (plot_mean) {
+    keys <- c(draws_input_cols(draws), "Group")
+    mean_db <- draws %>%
+      dplyr::group_by(dplyr::across(dplyr::all_of(keys))) %>%
+      dplyr::summarise(Mean = mean(.data$Draw), .groups = "drop")
+    out$mean <- build_posterior_mean_plot(mean_db, input)
   }
-
-  gridExtra::grid.arrange(grobs = gg_list, ncol = 1)
+  new_bayesomics_plots(out)
 }
 
 #' @title Plot the posterior distribution(s) of the difference of means
 #'
 #' @description
-#' Display the posterior distribution of the difference of means between
-#' groups for a specific id. Behaviour depends on how many groups are
-#' involved:
+#' Display, at one position, the posterior distribution of the difference of means between
+#' groups. Behaviour depends on how many groups are involved:
 #' \itemize{
-#'   \item a single group (\code{group2} is \code{NULL} and only one group is
-#'     present): the posterior distribution of the mean for that group;
-#'   \item exactly two groups (\code{group1}/\code{group2} given explicitly,
-#'     or exactly two groups present in \code{sample_distrib}): the posterior
-#'     distribution of the difference of means, with reference at 0 on the
-#'     x-axis and probabilities of \code{group1} > \code{group2} (and
-#'     conversely);
-#'   \item more than two groups (and neither \code{group1} nor \code{group2}
-#'     given): a constant-size summary -- a heatmap of the empirical pairwise
-#'     overlap between every group (see \code{\link{plot_group_overlap_heatmap}}),
-#'     plus a faceted detail grid limited to the \code{top_n_pairs} most
-#'     differentiated pairs, plus (if \code{plot_mean = TRUE}) the id-mean
-#'     panel. To inspect *every* pairwise comparison individually instead of
-#'     this automatic summary, use \code{\link{plot_distrib_each_pair}}.
+#'   \item a single group (\code{group2} is \code{NULL} and only one group is present): the
+#'     posterior distribution of the mean of that group;
+#'   \item exactly two groups (\code{group1}/\code{group2} given, or exactly two present): the
+#'     posterior distribution of the difference of means, with reference at 0 on the x-axis and
+#'     the probabilities of \code{group1} > \code{group2} (and conversely);
+#'   \item more than two groups (neither \code{group1} nor \code{group2} given): a constant-size
+#'     overview made of three separate plots -- a heatmap of the empirical pairwise overlaps
+#'     (see \code{\link{plot_group_overlap_heatmap}}), a faceted grid of the \code{top_n_pairs}
+#'     most differentiated pairs, and (if \code{plot_mean = TRUE}) the posterior mean against
+#'     the input. They are returned as one object whose elements are ordinary \code{ggplot}s
+#'     (\code{$heatmap}, \code{$pairs}, \code{$mean}) and whose printing stacks them on one
+#'     page. To inspect \emph{every} pair, use \code{\link{plot_distrib_each_pair}}.
 #' }
 #'
-#' @param sample_distrib A data frame, typically coming from the
-#'    \code{sample_posterior()} function, containing the following columns:
-#'    \code{ID}, \code{Group} and \code{Sample}. This argument should
-#'    contain the empirical posterior distributions to be displayed.
-#' @param group1 A character string, corresponding to the name of the group
-#'    for which we plot the posterior distribution of the mean. If NULL
-#'    (default) and \code{group2} is also NULL, the groups are inferred from
-#'    \code{sample_distrib} (see Description).
-#' @param group2 A character string, corresponding to the name of the group
-#'    we want to compare to \code{group1}. If NULL (default), see
-#'    Description.
-#' @param id A character string, corresponding to the name of the id
-#'    for which we plot the posterior distribution of the mean. If NULL
-#'    (default), only the first appearing in \code{sample_distrib} is displayed.
-#' @param prob_CI A number, between 0 and 1, corresponding the level of the
-#'    Credible Interval (CI), represented as side regions (in red) of the
-#'    posterior distribution. The default value (0.95) display the 95% CI,
-#'    meaning that the central region (in blue) contains 95% of the probability
-#'    distribution of the mean.
-#' @param show_prob A boolean, indicating whether we display the label of
-#'    probability comparisons between two groups (ignored for single-group
-#'    plots).
-#' @param mean_bar A boolean, indicating whether we display the vertical bar
-#'    corresponding to 0 on the x-axis (when comparing two groups), of the mean
-#'    value of the distribution (when displaying a unique group).
-#' @param index_group1 A character string, used as the index of \code{group1} in
-#'    the legends. If NULL (default), \code{group1} is used. Only used for the
-#'    single-group and two-group plots.
-#' @param index_group2 A character string, used as the index of \code{group2} in
-#'    the legends. If NULL (default), \code{group2} is used. Only used for the
-#'    two-group plot.
-#' @param plot_mean A boolean, indicating whether the panel showing the
-#'    posterior mean of every id (coloured by group) should be added when
-#'    more than two groups are involved.
-#' @param top_n_pairs An integer, the number of most-differentiated group
-#'    pairs to detail in the facet grid when more than two groups are
-#'    involved (ignored otherwise). Defaults to 3.
+#' @param draws A data frame from \code{\link{sample_posterior}}.
+#' @param group1 The group whose posterior distribution of the mean is plotted. If \code{NULL}
+#'   (default) and \code{group2} is also \code{NULL}, the groups are inferred from \code{draws}.
+#' @param group2 The group compared to \code{group1}. If \code{NULL} (default), see Description.
+#' @param position The position to plot: \code{NULL} (default, the first one), a number (the
+#'   value of the single input), a label such as \code{"Input_day=14"}, or a named list of input
+#'   values, \code{list(Input_day = 14, Input_pos = 1)}. No match, or several, is an error that
+#'   lists the candidates.
+#' @param feature The Feature to plot, when \code{draws} contains several.
+#' @param prob_CI A number between 0 and 1, the level of the credible interval (CI), shown as
+#'   the side regions (in red) of the distribution. Default 0.95: the central region (in blue)
+#'   holds 95 percent of the probability.
+#' @param show_prob Whether to display the probability comparisons between two groups (ignored
+#'   for a single group).
+#' @param mean_bar Whether to display the vertical bar at 0 (two groups) or at the mean (one
+#'   group).
+#' @param index_group1,index_group2 Index of \code{group1} / \code{group2} in the axis labels.
+#'   Default: the group names. Only used for one or two groups.
+#' @param plot_mean Whether to add the posterior-mean plot when more than two groups are
+#'   involved.
+#' @param top_n_pairs Number of most-differentiated pairs detailed in the grid when more than
+#'   two groups are involved. Defaults to 3.
 #'
-#' @return Either a single \code{ggplot} (one or two groups), or the result of
-#'    \code{gridExtra::grid.arrange} (more than two groups: the overlap
-#'    heatmap, the top-\code{top_n_pairs} facet grid, and optionally the
-#'    id-mean panel).
+#' @return A single \code{ggplot} (one or two groups), or a \code{bayesomics_plots} object (more
+#'   than two groups).
 #' @export
 #'
 #' @examples
-#' data <- simu_db(nb_id = 8, nb_group = 2, nb_sample = 5)
+#' data <- simu_db(nb_position = 8, nb_group = 2, nb_sample = 5)
 #' kern <- keRnel::variance_kernel(variance = 1) * keRnel::se_kernel(length_scale = 1)
 #' posterior <- posterior_mean(data, kern)
-#' samples <- sample_posterior(posterior, n = 500)
-#' plot_distrib(samples, group1 = "1", group2 = "2", id = unique(samples$ID)[1])
-plot_distrib = function(
-    sample_distrib,
-    group1 = NULL,
-    group2 = NULL,
-    id = NULL,
-    prob_CI = 0.95,
-    show_prob = TRUE,
-    mean_bar = TRUE,
-    index_group1 = NULL,
-    index_group2 = NULL,
-    plot_mean = TRUE,
-    top_n_pairs = 3
-){
+#' draws <- sample_posterior(posterior, n = 500)
+#' plot_distrib(draws, group1 = "1", group2 = "2", position = unique(draws$Input)[1])
+plot_distrib <- function(draws, group1 = NULL, group2 = NULL, position = NULL, feature = NULL,
+                         prob_CI = 0.95, show_prob = TRUE, mean_bar = TRUE,
+                         index_group1 = NULL, index_group2 = NULL, plot_mean = TRUE,
+                         top_n_pairs = 3) {
+  s <- plot_setup(draws, position, feature)
 
-  required_cols <- c("ID", "Group", "Sample")
-  if(!all(required_cols %in% names(sample_distrib))){
-    stop(paste0("The following columns are missing: ",
-                paste(setdiff(required_cols, names(sample_distrib)), collapse = ", ")))
-  }
-
-  ## Retrieve the name of ids in the 'sample_distrib' argument if needed
-  if(is.null(id)){
-    id = sample_distrib$ID %>% unique()
-  }
-
-  ## If we have multiple values in 'id', warn the user and keep only first
-  if(length(id) > 1){
-    warning("Multiple IDs provided to plot_distrib; only '", id[1], "' will be displayed.")
-    id <- id[1]
-  }
-
-  ## If neither group1 nor group2 are given explicitly, dispatch based on the
-  ## number of distinct groups actually present in 'sample_distrib'.
-  if(is.null(group1) && is.null(group2)){
-    all_groups = sample_distrib$Group %>% unique() %>% sort()
-
-    if(length(all_groups) > 2){
-      return(plot_distrib_multi_group(
-        sample_distrib, all_groups, id,
-        prob_CI, show_prob, mean_bar, plot_mean, top_n_pairs
-      ))
+  ## Without explicit groups, dispatch on the number of groups present.
+  if (is.null(group1) && is.null(group2)) {
+    if (length(s$groups) > 2) {
+      return(plot_distrib_multi_group(s$draws, s$groups, s$pos_id, s$pos_label,
+                                      prob_CI, show_prob, mean_bar, plot_mean, top_n_pairs))
     }
-
-    group1 = all_groups[1]
-    if(length(all_groups) == 2){
-      group2 = all_groups[2]
-    }
+    group1 <- s$groups[1]
+    if (length(s$groups) == 2) group2 <- s$groups[2]
   }
+  if (is.null(group1)) {
+    stop("'group2' was given without 'group1'.", call. = FALSE)
+  }
+  group1 <- as.character(group1)
+  if (!is.null(group2)) group2 <- as.character(group2)
 
-  build_single_distrib(
-    sample_distrib, group1, group2, id,
-    prob_CI, show_prob, mean_bar, index_group1, index_group2
-  )
+  build_single_distrib(s$draws, group1, group2, s$pos_id, prob_CI, show_prob, mean_bar,
+                       index_group1, index_group2)
 }
 
-## One panel of plot_multi_diff(): either the Nb_id probability mass (bar) or
-## its cumulative distribution (line), for a single group pair. `cumulative`
-## actually drives which column/geom is used here (unlike the inspiration
-## code, where it was inferred from whichever column happened to be present).
+## ===========================================================================
+## Region-wide summary of the differences (plot_multi_diff)
+## ===========================================================================
+
+## One panel of plot_multi_diff(): either the probability mass of Nb_position (bar) or its
+## cumulative distribution (line), for a single group pair.
 #' @noRd
-build_multi_diff_panel <- function(db_plot, group1, group2, cumulative, overlap_coef = NULL) {
+build_multi_diff_panel <- function(db_plot, group1, group2, cumulative) {
   if (!cumulative) {
     gg <- ggplot2::ggplot(db_plot) +
       ggplot2::geom_bar(
-        ggplot2::aes(x = .data$Nb_id, y = .data$Proba), stat = "identity", fill = .bo_centre
+        ggplot2::aes(x = .data$Nb_position, y = .data$Proba), stat = "identity", fill = .bo_centre
       ) +
       ggplot2::geom_vline(
-        ggplot2::aes(xintercept = max(.data$Nb_id) / 2), color = .bo_line, linetype = "dashed"
+        ggplot2::aes(xintercept = max(.data$Nb_position) / 2), color = .bo_line, linetype = "dashed"
       ) +
       ggplot2::ylab("Probability") +
-      ggplot2::xlim(c(min(db_plot$Nb_id) - 0.5, max(db_plot$Nb_id) + 0.5))
+      ggplot2::xlim(c(min(db_plot$Nb_position) - 0.5, max(db_plot$Nb_position) + 0.5))
   } else {
     gg <- ggplot2::ggplot(db_plot) +
       ggplot2::geom_line(
-        ggplot2::aes(x = .data$Nb_id, y = .data$Cumul_proba), col = .bo_centre
+        ggplot2::aes(x = .data$Nb_position, y = .data$Cumul_proba), col = .bo_centre
       ) +
       ggplot2::ylab("Cumulative probability") +
-      ggplot2::xlim(c(min(db_plot$Nb_id), max(db_plot$Nb_id)))
+      ggplot2::xlim(c(min(db_plot$Nb_position), max(db_plot$Nb_position)))
   }
 
-  gg <- gg +
+  gg +
     theme_bayesomics() +
     ggplot2::xlab(
-      bquote(paste("Number of IDs i where ", mu[.(group1)]^i > mu[.(group2)]^i))
-    )
-
-  if (!is.null(overlap_coef)) {
-    gg <- gg + ggplot2::ggtitle(bquote(paste("Overlapping coefficient: ", .(round(overlap_coef, 3)))))
-  }
-
-  gg
+      bquote(paste("Number of positions where ", mu[.(group1)] > mu[.(group2)]))
+    ) +
+    ggplot2::ggtitle(paste0(group1, " vs ", group2))
 }
 
-## Overview heatmap for plot_multi_diff()'s >2-groups case: one tile per
-## group pair, filled by Overlap_coef when compute_multi_diff() was given
-## `results` (the exact, region-wide OVL), or otherwise by a proxy derived
-## directly from Diff_proba -- how far the Nb_id distribution's probability
-## mass sits from a 50/50 split around its own midline (1 = balanced/fully
-## overlapping, 0 = fully one-sided/differential) -- so an at-a-glance
-## overview is always available even without `results`. Mirrors
-## plot_group_overlap_heatmap()'s look (same colour scale/theme), but
-## summarizes the *region-wide* Diff_proba/Overlap_coef rather than a
-## single feature's empirical overlap.
+## Overview heatmap for plot_multi_diff() with more than two groups: one tile per pair, filled
+## by how balanced the Nb_position distribution is around its own midline (1 = symmetric, the
+## groups are not ordered; 0 = one group is above the other at every position, every draw).
+## It is a summary of Diff_proba, NOT an overlapping coefficient.
 #' @noRd
 build_multi_diff_heatmap <- function(multi_diff, list_groups, digits = 2) {
-  proba_diff   <- multi_diff$Diff_proba
-  has_overlap  <- !is.null(multi_diff$Overlap_coef)
-
+  proba_diff <- multi_diff$Diff_proba
   pairs  <- utils::combn(list_groups, 2, simplify = FALSE)
   scores <- do.call(rbind, lapply(pairs, function(p) {
-    g1 <- p[1]; g2 <- p[2]
-    db <- proba_diff %>%
-      dplyr::filter((.data$Group1 == g1 & .data$Group2 == g2) | (.data$Group1 == g2 & .data$Group2 == g1))
-    if (has_overlap) {
-      val <- multi_diff$Overlap_coef %>%
-        dplyr::filter((.data$Group1 == g1 & .data$Group2 == g2) | (.data$Group1 == g2 & .data$Group2 == g1)) %>%
-        dplyr::pull(.data$Overlap_coef)
-    } else {
-      mid           <- max(db$Nb_id) / 2
-      cumul_at_mid  <- max(db$Cumul_proba[db$Nb_id <= mid])
-      val           <- 1 - 2 * abs(cumul_at_mid - 0.5)
-    }
-    data.frame(Group1 = g1, Group2 = g2, Overlap = val)
+    db <- proba_diff[proba_diff$Group1 == p[1] & proba_diff$Group2 == p[2] |
+                       proba_diff$Group1 == p[2] & proba_diff$Group2 == p[1], ]
+    mid          <- max(db$Nb_position) / 2
+    cumul_at_mid <- max(db$Cumul_proba[db$Nb_position <= mid])
+    data.frame(Group1 = p[1], Group2 = p[2], Balance = 1 - 2 * abs(cumul_at_mid - 0.5))
   }))
 
   long <- rbind(
     scores,
-    data.frame(Group1 = scores$Group2, Group2 = scores$Group1, Overlap = scores$Overlap),
-    data.frame(Group1 = list_groups,   Group2 = list_groups,   Overlap = 1)
+    data.frame(Group1 = scores$Group2, Group2 = scores$Group1, Balance = scores$Balance),
+    data.frame(Group1 = list_groups,   Group2 = list_groups,   Balance = 1)
   )
 
-  ggplot2::ggplot(long, ggplot2::aes(x = .data$Group1, y = .data$Group2, fill = .data$Overlap)) +
+  ggplot2::ggplot(long, ggplot2::aes(x = .data$Group1, y = .data$Group2, fill = .data$Balance)) +
     ggplot2::geom_tile(color = "white") +
-    ggplot2::geom_text(ggplot2::aes(label = sprintf(paste0("%.", digits, "f"), .data$Overlap)), size = 3) +
-    ggplot2::scale_fill_gradient(low = "#F2F3F8", high = "#5E72A4", limits = c(0, 1), name = "Overlap") +
+    ggplot2::geom_text(ggplot2::aes(label = sprintf(paste0("%.", digits, "f"), .data$Balance)), size = 3) +
+    ggplot2::scale_fill_gradient(low = "#F2F3F8", high = "#5E72A4", limits = c(0, 1), name = "Balance") +
     ggplot2::labs(
-      title = if (has_overlap) "Pairwise overlap (OVL, region-wide)" else "Pairwise overlap (proxy from Nb_id spread)",
+      title = "Pairwise balance of the number of positions where one group is above (1 = balanced, 0 = one-sided)",
       x = NULL, y = NULL
     ) +
     theme_bayesomics() +
-    ggplot2::theme(axis.text.x = ggplot2::element_text(angle = 45, hjust = 1))
+    ggplot2::theme(axis.text.x = ggplot2::element_text(angle = 45, hjust = 1),
+                   plot.title = ggplot2::element_text(size = 9))
 }
 
 #' @title Plot a multivariate summary of group differences
 #'
 #' @description
-#' For every pair of groups present in \code{multi_diff}, builds the
-#' empirical distribution of the number of IDs for which group1's posterior
-#' draw exceeds group2's (see \code{\link{compute_multi_diff}}). This
-#' complements \code{\link{plot_distrib}}'s per-id view with a region-wide,
-#' uncertainty-aware summary of whether two groups are differential.
+#' For every pair of groups present in \code{multi_diff}, shows the distribution of the number of
+#' positions at which group1's posterior draw exceeds group2's (see
+#' \code{\link{compute_multi_diff}}). It complements the one-position view of
+#' \code{\link{plot_distrib}} with a region-wide, uncertainty-aware summary of whether two groups
+#' differ.
 #'
-#' Behaviour depends on how many groups are involved:
+#' The result is a \code{bayesomics_plots} object (printing stacks its plots on one page, each
+#' element is an ordinary \code{ggplot}):
 #' \itemize{
-#'   \item \strong{exactly two groups}: the pair panel (plus the id-mean
-#'     panel if \code{plot_mean = TRUE}), combined via
-#'     \code{gridExtra::grid.arrange} -- unchanged from previous versions.
-#'   \item \strong{more than two groups}: cramming every pair's panel into
-#'     one upper-triangular grid stops being readable well before the panels
-#'     stop fitting (a 4-group design already leaves 2 empty grid cells and
-#'     shrinks 6 panels down to illegibility). Instead, an at-a-glance
-#'     overview -- a heatmap with one tile per pair (plus the id-mean panel
-#'     if requested) -- is displayed immediately, and the full,
-#'     never-capped set of individual pair panels is returned invisibly for
-#'     on-demand inspection (mirrors \code{\link{plot_distrib_each_pair}}'s
-#'     no-cap philosophy), e.g. \code{plot_multi_diff(multi_diff)$pairs[["A_vs_B"]]}.
+#'   \item \strong{two groups}: \code{$pair} (the distribution panel) and, if
+#'     \code{plot_mean = TRUE}, \code{$mean};
+#'   \item \strong{more than two groups}: \code{$heatmap} (one tile per pair, the balance of the
+#'     distribution: 1 when neither group is systematically above, 0 when one always is) and,
+#'     if \code{plot_mean = TRUE}, \code{$mean}. Every pair panel is also available, uncapped,
+#'     in \code{$pairs}, a named list of \code{ggplot}s (\code{"<group1>_vs_<group2>"}) that is
+#'     not part of the stacked page, e.g. \code{plot_multi_diff(multi_diff)$pairs[["1_vs_2"]]}.
 #' }
 #'
-#' @param multi_diff A list, typically coming from
-#'    \code{\link{compute_multi_diff}}, with elements \code{Diff_proba} and
-#'    \code{Diff_mean} (and optionally \code{Overlap_coef}).
-#' @param plot_mean A boolean, indicating whether an additional panel showing
-#'    the posterior mean of every ID (coloured by group, see
-#'    \code{\link{plot_posterior_mean}}) should be displayed. Defaults to
-#'    \code{TRUE}.
-#' @param cumulative A boolean, indicating whether each panel shows the
-#'    cumulative distribution (\code{TRUE}) or the probability mass (\code{FALSE},
-#'    default) of the number of IDs where group1's posterior draw exceeds group2's.
+#' @param multi_diff A list from \code{\link{compute_multi_diff}}, with elements
+#'   \code{Diff_proba} and \code{Diff_mean}.
+#' @param plot_mean Whether to add the posterior mean against the input, coloured by group
+#'   (see \code{\link{plot_posterior_mean}}). Defaults to \code{TRUE}.
+#' @param cumulative Whether each pair panel shows the cumulative distribution (\code{TRUE}) or
+#'   the probability mass (\code{FALSE}, default) of the number of positions.
 #'
-#' @return With exactly two groups: the result of \code{gridExtra::grid.arrange}
-#'    (the pair panel, plus the id-mean panel if \code{plot_mean = TRUE}).
-#'    With more than two groups: invisibly, a list with \code{heatmap} (the
-#'    overview \code{ggplot}, already displayed), \code{pairs} (a named list
-#'    of \code{ggplot} objects, one per pair, named
-#'    \code{"<group1>_vs_<group2>"}), and \code{mean} (the id-mean
-#'    \code{ggplot}, only when \code{plot_mean = TRUE}; also already displayed).
+#' @return A \code{bayesomics_plots} object, see Description.
 #' @export
 #'
 #' @examples
-#' data <- simu_db(nb_id = 8, nb_group = 3, nb_sample = 5, diff_group = 5)
+#' data <- simu_db(nb_position = 8, nb_group = 3, nb_sample = 5, diff_group = 5)
 #' kern <- keRnel::variance_kernel(variance = 1) * keRnel::se_kernel(length_scale = 1)
 #' posterior <- posterior_mean(data, kern)
-#' samples <- sample_posterior(posterior, n = 500)
-#' multi_diff <- compute_multi_diff(samples, results = posterior)
-#' out <- plot_multi_diff(multi_diff)  # displays the heatmap + mean panel
-#' out$pairs[["1_vs_2"]]               # inspect one pair in full detail
+#' draws <- sample_posterior(posterior, n = 500)
+#' out <- plot_multi_diff(compute_multi_diff(draws))
+#' out              # the heatmap and the mean plot, stacked
+#' out$pairs[["1_vs_2"]]  # one pair in detail
 plot_multi_diff <- function(multi_diff, plot_mean = TRUE, cumulative = FALSE) {
 
   if (!is.list(multi_diff) || !all(c("Diff_proba", "Diff_mean") %in% names(multi_diff))) {
     stop("'multi_diff' must be the list returned by compute_multi_diff() (with 'Diff_proba' and 'Diff_mean').")
   }
 
-  required_proba_cols <- c("Group1", "Group2", "Nb_id", "Proba", "Cumul_proba")
+  required_proba_cols <- c("Group1", "Group2", "Nb_position", "Proba", "Cumul_proba")
   if (!all(required_proba_cols %in% names(multi_diff$Diff_proba))) {
     stop(paste0("The following columns are missing from 'multi_diff$Diff_proba': ",
                 paste(setdiff(required_proba_cols, names(multi_diff$Diff_proba)), collapse = ", ")))
   }
 
   if (plot_mean) {
-    required_mean_cols <- c("ID", "Group", "Mean")
+    required_mean_cols <- c("Group", "Mean")
     if (!all(required_mean_cols %in% names(multi_diff$Diff_mean))) {
       stop(paste0("The following columns are missing from 'multi_diff$Diff_mean': ",
                   paste(setdiff(required_mean_cols, names(multi_diff$Diff_mean)), collapse = ", ")))
     }
   }
 
-  proba_diff <- multi_diff$Diff_proba
-
-  list_groups <- proba_diff$Group1 %>%
-    union(proba_diff$Group2) %>%
-    unique()
-
+  proba_diff  <- multi_diff$Diff_proba
+  list_groups <- sort(unique(c(proba_diff$Group1, proba_diff$Group2)))
   if (length(list_groups) < 2) {
     stop("plot_multi_diff() requires at least two groups in 'multi_diff'.")
   }
 
-  ## Every pair's panel, built once up front regardless of group count --
-  ## reused both for the 2-group combined grid and the >2-group drill-down list.
+  ## Every pair's panel, built once whatever the number of groups.
   pair_panels <- list()
-  list_remaining_groups <- list_groups
-  for (i in list_groups) {
-    list_remaining_groups <- list_remaining_groups[-1]
-    for (j in list_remaining_groups) {
-      db_plot <- proba_diff %>%
-        dplyr::filter(
-          (.data$Group1 == i & .data$Group2 == j) | (.data$Group1 == j & .data$Group2 == i)
-        )
-
-      overlap_coef <- NULL
-      if (!is.null(multi_diff$Overlap_coef)) {
-        overlap_coef <- multi_diff$Overlap_coef %>%
-          dplyr::filter(
-            (.data$Group1 == i & .data$Group2 == j) | (.data$Group1 == j & .data$Group2 == i)
-          ) %>%
-          dplyr::pull(.data$Overlap_coef)
-        if (length(overlap_coef) == 0) overlap_coef <- NULL
-      }
-
-      pair_panels[[paste0(i, "_vs_", j)]] <- build_multi_diff_panel(db_plot, i, j, cumulative, overlap_coef)
-    }
+  for (p in utils::combn(list_groups, 2, simplify = FALSE)) {
+    db_plot <- proba_diff[proba_diff$Group1 == p[1] & proba_diff$Group2 == p[2] |
+                            proba_diff$Group1 == p[2] & proba_diff$Group2 == p[1], ]
+    pair_panels[[paste0(p[1], "_vs_", p[2])]] <- build_multi_diff_panel(db_plot, p[1], p[2], cumulative)
   }
 
   mean_panel <- if (plot_mean) build_posterior_mean_plot(multi_diff$Diff_mean) else NULL
 
-  ## Exactly two groups: unchanged behaviour.
   if (length(list_groups) == 2) {
-    grobs <- if (plot_mean) list(pair_panels[[1]], mean_panel) else list(pair_panels[[1]])
-    return(gridExtra::grid.arrange(grobs = grobs, ncol = 1))
+    out <- list(pair = pair_panels[[1]])
+    if (plot_mean) out$mean <- mean_panel
+    return(new_bayesomics_plots(out))
   }
 
-  ## More than two groups: display the overview immediately (heatmap + mean
-  ## panel), and return every individual pair panel invisibly, uncapped and
-  ## never crammed into a shared grid.
-  heatmap_gg <- build_multi_diff_heatmap(multi_diff, list_groups)
-  overview_grobs <- if (plot_mean) list(heatmap_gg, mean_panel) else list(heatmap_gg)
-  gridExtra::grid.arrange(grobs = overview_grobs, ncol = 1)
-
-  out <- list(heatmap = heatmap_gg, pairs = pair_panels)
+  out <- list(heatmap = build_multi_diff_heatmap(multi_diff, list_groups))
   if (plot_mean) out$mean <- mean_panel
-  invisible(out)
+  out$pairs <- pair_panels
+  new_bayesomics_plots(out)
 }

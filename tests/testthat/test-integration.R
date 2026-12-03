@@ -71,7 +71,3 @@ test_that("a univariate analysis goes all the way to an overlap and to draws", {
   expect_equal(unname(diag(ovl)), c(1, 1))
   expect_named(sample_posterior(post, 50), c("Group", "Iter", "Draw"))
 })
-
-test_that("plot_distrib dispatches to a pairwise grid for more than two groups", {
-  skip("etape 5: graphiques")
-})
