@@ -5,10 +5,11 @@
 \title{Plot the posterior distribution(s) of the difference of means}
 \usage{
 plot_distrib(
-  sample_distrib,
+  draws,
   group1 = NULL,
   group2 = NULL,
-  id = NULL,
+  position = NULL,
+  feature = NULL,
   prob_CI = 0.95,
   show_prob = TRUE,
   mean_bar = TRUE,
@@ -19,85 +20,65 @@ plot_distrib(
 )
 }
 \arguments{
-\item{sample_distrib}{A data frame, typically coming from the
-\code{sample_posterior()} function, containing the following columns:
-\code{ID}, \code{Group} and \code{Sample}. This argument should
-contain the empirical posterior distributions to be displayed.}
+\item{draws}{A data frame from \code{\link{sample_posterior}}.}
 
-\item{group1}{A character string, corresponding to the name of the group
-for which we plot the posterior distribution of the mean. If NULL
-(default) and \code{group2} is also NULL, the groups are inferred from
-\code{sample_distrib} (see Description).}
+\item{group1}{The group whose posterior distribution of the mean is plotted. If \code{NULL}
+(default) and \code{group2} is also \code{NULL}, the groups are inferred from \code{draws}.}
 
-\item{group2}{A character string, corresponding to the name of the group
-we want to compare to \code{group1}. If NULL (default), see
-Description.}
+\item{group2}{The group compared to \code{group1}. If \code{NULL} (default), see Description.}
 
-\item{id}{A character string, corresponding to the name of the id
-for which we plot the posterior distribution of the mean. If NULL
-(default), only the first appearing in \code{sample_distrib} is displayed.}
+\item{position}{The position to plot: \code{NULL} (default, the first one), a number (the
+value of the single input), a label such as \code{"Input_day=14"}, or a named list of input
+values, \code{list(Input_day = 14, Input_pos = 1)}. No match, or several, is an error that
+lists the candidates.}
 
-\item{prob_CI}{A number, between 0 and 1, corresponding the level of the
-Credible Interval (CI), represented as side regions (in red) of the
-posterior distribution. The default value (0.95) display the 95\% CI,
-meaning that the central region (in blue) contains 95\% of the probability
-distribution of the mean.}
+\item{feature}{The Feature to plot, when \code{draws} contains several.}
 
-\item{show_prob}{A boolean, indicating whether we display the label of
-probability comparisons between two groups (ignored for single-group
-plots).}
+\item{prob_CI}{A number between 0 and 1, the level of the credible interval (CI), shown as
+the side regions (in red) of the distribution. Default 0.95: the central region (in blue)
+holds 95 percent of the probability.}
 
-\item{mean_bar}{A boolean, indicating whether we display the vertical bar
-corresponding to 0 on the x-axis (when comparing two groups), of the mean
-value of the distribution (when displaying a unique group).}
+\item{show_prob}{Whether to display the probability comparisons between two groups (ignored
+for a single group).}
 
-\item{index_group1}{A character string, used as the index of \code{group1} in
-the legends. If NULL (default), \code{group1} is used. Only used for the
-single-group and two-group plots.}
+\item{mean_bar}{Whether to display the vertical bar at 0 (two groups) or at the mean (one
+group).}
 
-\item{index_group2}{A character string, used as the index of \code{group2} in
-the legends. If NULL (default), \code{group2} is used. Only used for the
-two-group plot.}
+\item{index_group1, index_group2}{Index of \code{group1} / \code{group2} in the axis labels.
+Default: the group names. Only used for one or two groups.}
 
-\item{plot_mean}{A boolean, indicating whether the panel showing the
-posterior mean of every id (coloured by group) should be added when
-more than two groups are involved.}
+\item{plot_mean}{Whether to add the posterior-mean plot when more than two groups are
+involved.}
 
-\item{top_n_pairs}{An integer, the number of most-differentiated group
-pairs to detail in the facet grid when more than two groups are
-involved (ignored otherwise). Defaults to 3.}
+\item{top_n_pairs}{Number of most-differentiated pairs detailed in the grid when more than
+two groups are involved. Defaults to 3.}
 }
 \value{
-Either a single \code{ggplot} (one or two groups), or the result of
-\code{gridExtra::grid.arrange} (more than two groups: the overlap
-heatmap, the top-\code{top_n_pairs} facet grid, and optionally the
-id-mean panel).
+A single \code{ggplot} (one or two groups), or a \code{bayesomics_plots} object (more
+than two groups).
 }
 \description{
-Display the posterior distribution of the difference of means between
-groups for a specific id. Behaviour depends on how many groups are
-involved:
+Display, at one position, the posterior distribution of the difference of means between
+groups. Behaviour depends on how many groups are involved:
 \itemize{
-\item a single group (\code{group2} is \code{NULL} and only one group is
-present): the posterior distribution of the mean for that group;
-\item exactly two groups (\code{group1}/\code{group2} given explicitly,
-or exactly two groups present in \code{sample_distrib}): the posterior
-distribution of the difference of means, with reference at 0 on the
-x-axis and probabilities of \code{group1} > \code{group2} (and
-conversely);
-\item more than two groups (and neither \code{group1} nor \code{group2}
-given): a constant-size summary -- a heatmap of the empirical pairwise
-overlap between every group (see \code{\link{plot_group_overlap_heatmap}}),
-plus a faceted detail grid limited to the \code{top_n_pairs} most
-differentiated pairs, plus (if \code{plot_mean = TRUE}) the id-mean
-panel. To inspect \emph{every} pairwise comparison individually instead of
-this automatic summary, use \code{\link{plot_distrib_each_pair}}.
+\item a single group (\code{group2} is \code{NULL} and only one group is present): the
+posterior distribution of the mean of that group;
+\item exactly two groups (\code{group1}/\code{group2} given, or exactly two present): the
+posterior distribution of the difference of means, with reference at 0 on the x-axis and
+the probabilities of \code{group1} > \code{group2} (and conversely);
+\item more than two groups (neither \code{group1} nor \code{group2} given): a constant-size
+overview made of three separate plots -- a heatmap of the empirical pairwise overlaps
+(see \code{\link{plot_group_overlap_heatmap}}), a faceted grid of the \code{top_n_pairs}
+most differentiated pairs, and (if \code{plot_mean = TRUE}) the posterior mean against
+the input. They are returned as one object whose elements are ordinary \code{ggplot}s
+(\code{$heatmap}, \code{$pairs}, \code{$mean}) and whose printing stacks them on one
+page. To inspect \emph{every} pair, use \code{\link{plot_distrib_each_pair}}.
 }
 }
 \examples{
-data <- simu_db(nb_id = 8, nb_group = 2, nb_sample = 5)
+data <- simu_db(nb_position = 8, nb_group = 2, nb_sample = 5)
 kern <- keRnel::variance_kernel(variance = 1) * keRnel::se_kernel(length_scale = 1)
 posterior <- posterior_mean(data, kern)
-samples <- sample_posterior(posterior, n = 500)
-plot_distrib(samples, group1 = "1", group2 = "2", id = unique(samples$ID)[1])
+draws <- sample_posterior(posterior, n = 500)
+plot_distrib(draws, group1 = "1", group2 = "2", position = unique(draws$Input)[1])
 }

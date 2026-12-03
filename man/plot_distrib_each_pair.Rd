@@ -5,48 +5,43 @@
 \title{Plot each pairwise group comparison separately}
 \usage{
 plot_distrib_each_pair(
-  sample_distrib,
-  id = NULL,
+  draws,
+  position = NULL,
+  feature = NULL,
   prob_CI = 0.95,
   show_prob = TRUE,
   mean_bar = TRUE
 )
 }
 \arguments{
-\item{sample_distrib}{A data frame, typically coming from the
-\code{sample_posterior()} function, containing the following columns:
-\code{ID}, \code{Group} and \code{Sample}.}
+\item{draws}{A data frame from \code{\link{sample_posterior}}.}
 
-\item{id}{A character string, the id to plot. If NULL (default), only the
-first id appearing in \code{sample_distrib} is used.}
+\item{position}{The position to plot, see \code{\link{plot_group_overlap_heatmap}}.}
 
-\item{prob_CI}{A number, between 0 and 1, the level of the Credible
-Interval. See \code{\link{plot_distrib}}.}
+\item{feature}{The Feature to plot, when \code{draws} contains several.}
 
-\item{show_prob}{A boolean, whether to display the probability labels.
-See \code{\link{plot_distrib}}.}
+\item{prob_CI}{A number between 0 and 1, the level of the credible interval. See
+\code{\link{plot_distrib}}.}
 
-\item{mean_bar}{A boolean, whether to display the vertical bar at 0.
-See \code{\link{plot_distrib}}.}
+\item{show_prob}{Whether to display the probability labels. See \code{\link{plot_distrib}}.}
+
+\item{mean_bar}{Whether to display the vertical bar at 0. See \code{\link{plot_distrib}}.}
 }
 \value{
 A named list of \code{ggplot} objects, one per group pair, named
 \code{"<group1>_vs_<group2>"}.
 }
 \description{
-Return one difference-of-means posterior plot per pair of groups present
-in \code{sample_distrib}, as a named list of \code{ggplot} objects -- with
-no summary/selection logic, regardless of how many groups (and therefore
-pairs) there are. Use this when you want to inspect or save every pairwise
-comparison individually (e.g. in a report with one figure per pair),
-as opposed to \code{plot_distrib()}'s automatic top-N summary view for
-more than two groups.
+Return one difference-of-means posterior plot per pair of groups, as a named list of
+\code{ggplot} objects, with no summary or selection logic whatever the number of groups. Use
+it to inspect or save every pairwise comparison (e.g. one figure per pair in a report), as
+opposed to the automatic top-N summary of \code{\link{plot_distrib}}.
 }
 \examples{
-data <- simu_db(nb_id = 8, nb_group = 4, nb_sample = 5, diff_group = 4)
+data <- simu_db(nb_position = 8, nb_group = 4, nb_sample = 5, diff_group = 4)
 kern <- keRnel::variance_kernel(variance = 1) * keRnel::se_kernel(length_scale = 1)
 posterior <- posterior_mean(data, kern)
-samples <- sample_posterior(posterior, n = 500)
-plots <- plot_distrib_each_pair(samples, id = unique(samples$ID)[1])
+draws <- sample_posterior(posterior, n = 500)
+plots <- plot_distrib_each_pair(draws, position = unique(draws$Input)[1])
 names(plots)
 }
