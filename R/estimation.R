@@ -23,10 +23,28 @@ resolve_mu0 <- function(mu_0, prep) {
 #' Scale `c = (lambda_0 + 1) / lambda_0` between the marginal covariance of a replicate and Sigma_theta
 #' @noRd
 marginal_scale <- function(lambda_0) {
+  check_lambda_0(lambda_0)
+  (lambda_0 + 1) / lambda_0
+}
+
+#' @noRd
+check_lambda_0 <- function(lambda_0) {
   if (!is.numeric(lambda_0) || length(lambda_0) != 1 || is.na(lambda_0) || lambda_0 <= 0) {
     stop("'lambda_0' must be a single positive number.", call. = FALSE)
   }
-  (lambda_0 + 1) / lambda_0
+  invisible(lambda_0)
+}
+
+#' Input values of the positions as a matrix (rows named by `.id`)
+#'
+#' One column per input; a single constant column when there is no input
+#' (univariate mode), so that a kernel can still be evaluated.
+#' @noRd
+position_matrix <- function(positions) {
+  inputs <- setdiff(names(positions), c(".id", "label"))
+  X <- if (length(inputs)) as.matrix(positions[inputs]) else matrix(0, nrow(positions), 1)
+  rownames(X) <- positions$.id
+  X
 }
 
 #' Warn when few replicates (or, for REML, residual degrees of freedom) are available
@@ -139,8 +157,8 @@ build_likelihood_data <- function(prep, groups = NULL, mu_0 = NULL, reml = FALSE
   Y <- matrix(NA_real_, nlevels(rep), nrow(pos), dimnames = list(levels(rep), pos$.id))
   Y[cbind(as.integer(rep), match(d$.id, pos$.id))] <- d$output
   stopifnot(!anyNA(Y))
-  inputs <- setdiff(names(pos), c(".id", "label"))
-  X <- if (length(inputs)) as.matrix(pos[inputs]) else matrix(0, nrow(pos), 1)
+  X <- position_matrix(pos)
+  dimnames(X) <- if (is.null(colnames(X))) NULL else list(NULL, colnames(X))
   grp <- sub("\r.*$", "", levels(rep))
   n_eff <- nrow(Y)
   if (reml) {
@@ -197,4 +215,141 @@ grad_neg_loglik <- function(free, kern, ld, lambda_0 = 1, pen_diag = 1e-6, cache
   R      <- sweep(ld$Y, 2, ld$mu) %*% inv
   common <- crossprod(R) - ld$n_eff * inv
   vapply(keRnel::kernel_grad_free(k, ld$X, ld$X), function(dK) -0.5 * cc * sum(common * t(dK)), numeric(1))
+}
+
+#' Fit the kernel hyperparameters of ONE analysis (one Feature, one Block)
+#'
+#' @param prep Output of `prepare_data()`.
+#' @inheritParams fit_kernel
+#' @return With `kern = NULL`, the closed-form diagonal kernel
+#'   (`closed_form_noise_kernel()`): one kernel, or a named list (by group)
+#'   when `pooled = FALSE`. With a kernel, the fitted kernel (or a named list of
+#'   fitted kernels when `pooled = FALSE`), with attributes `convergence` (0 =
+#'   success), `value` (final negative log-likelihood), and, on request,
+#'   `trace` (`track_trace = TRUE`) and `optim` (`verbose = TRUE`: the
+#'   optimiser's own output).
+#' @noRd
+fit_kernel_core <- function(prep, kern = NULL, mu_0 = NULL, lambda_0 = 1, reml = FALSE, pooled = TRUE,
+                            pen_diag = 1e-6, verbose = FALSE, max_iter = 1000, factr = 1e7,
+                            pgtol = 0, track_trace = FALSE, df_warn = 8) {
+  check_lambda_0(lambda_0)
+  if (is.null(kern)) {
+    return(closed_form_noise_kernel(prep, mu_0 = mu_0, lambda_0 = lambda_0, pooled = pooled,
+                                    df_warn = df_warn, reml = reml))
+  }
+  if (!inherits(kern, "kernel")) {
+    stop("'kern' must be NULL (closed-form fit) or a kernel object from the keRnel package.", call. = FALSE)
+  }
+
+  fit_one <- function(groups, label) {
+    ld <- build_likelihood_data(prep, groups = groups, mu_0 = mu_0, reml = reml)
+    check_replicates(if (reml) ld$n_eff else nrow(ld$Y), df_warn, label, pooled, reml)
+    cache <- new.env(parent = emptyenv())
+    # trace_log stays NULL (record_trace() then does nothing) unless requested
+    trace_log <- if (track_trace) list2env(list(rows = list()), parent = emptyenv()) else NULL
+    t0 <- proc.time()["elapsed"]
+    hp_names <- names(keRnel::get_trainable_params(kern))
+    named <- function(free) stats::setNames(free, hp_names)
+
+    fn <- function(free) {
+      value <- neg_loglik(free, kern, ld, lambda_0, pen_diag, cache)
+      record_trace(trace_log, "fn", named(free), value, t0)
+      value
+    }
+    gr <- function(free) {
+      grad <- grad_neg_loglik(free, kern, ld, lambda_0, pen_diag, cache)
+      record_trace(trace_log, "gr", named(free), sqrt(sum(grad^2)), t0)
+      grad
+    }
+    result <- stats::optim(par = keRnel::get_free_params(kern), fn = fn, gr = gr, method = "L-BFGS-B",
+                           control = list(factr = factr, pgtol = pgtol, maxit = max_iter))
+    if (result$convergence != 0) {
+      warning("L-BFGS-B did not converge (code ", result$convergence, ") for ", label,
+              ". Results may be unreliable. Consider increasing max_iter or adjusting pen_diag.",
+              call. = FALSE)
+    }
+    fitted <- keRnel::set_free_params(kern, result$par)
+    attr(fitted, "convergence") <- result$convergence
+    attr(fitted, "value")       <- result$value
+    if (track_trace) attr(fitted, "trace") <- build_trace_df(trace_log)
+    if (verbose) attr(fitted, "optim") <- result[c("par", "value", "counts", "convergence", "message")]
+    fitted
+  }
+
+  if (pooled) return(fit_one(NULL, "all groups"))
+  groups <- unique(prep$data$group)
+  stats::setNames(lapply(groups, function(g) fit_one(g, paste0("group '", g, "'"))), groups)
+}
+
+#' Optimize the Kernel Hyperparameters
+#'
+#' Fits the hyperparameters of a kernel by maximum likelihood, for one analysis.
+#' With the default likelihood (the one of the paper) the replicates are treated as
+#' i.i.d. \eqn{N(\mu_0, (\lambda_0+1)/\lambda_0\, \Sigma_\theta)}, with \eqn{\mu_0} and
+#' \eqn{\lambda_0} fixed; with \code{reml = TRUE} the likelihood of the residuals around
+#' each group's own mean (REML) is used instead, which involves neither \eqn{\mu_0}
+#' nor \eqn{\lambda_0}. The result can be passed to \code{\link{posterior_mean}}:
+#' \code{posterior_mean(data, kern = fit_kernel(data, kern))} is a two-step pipeline.
+#'
+#' @details Column names are not case-sensitive; see \code{\link{posterior_mean}} for the
+#'   expected columns. A \code{Feature} column may be present but must have a single value
+#'   here. Noise is part of the kernel (e.g. \code{+ keRnel::white_noise_kernel()}).
+#'   The construction values of \code{kern} (for example \code{se_kernel(length_scale = 2)})
+#'   are the starting point of the optimisation.
+#'
+#' @param data A data frame, see \code{\link{posterior_mean}}.
+#' @param kern \code{NULL} (default): a diagonal kernel fitted in closed form (every
+#'   position independent). Otherwise a kernel object from the keRnel package, fitted by
+#'   L-BFGS-B.
+#' @param mu_0 Prior mean: \code{NULL} (default, the mean of all \code{Output} values), one
+#'   number, or one number per position. Not used when \code{reml = TRUE}.
+#' @param lambda_0 Prior weight, a positive number (default 1). Not used when
+#'   \code{reml = TRUE}.
+#' @param reml \code{FALSE} (default): likelihood of the paper; \code{TRUE}: REML (needs at
+#'   least one group with two replicates; groups with a single replicate do not contribute).
+#' @param pooled \code{TRUE} (default): one kernel fitted on all groups together (they must
+#'   have the same positions). \code{FALSE}: one kernel per group, returned as a list named
+#'   by group.
+#' @param pen_diag Jitter added to the diagonal of the covariance matrix for numerical
+#'   stability.
+#' @param verbose If \code{TRUE}, the optimiser's own output (\code{par}, \code{value},
+#'   \code{counts}, \code{convergence}, \code{message}) is attached to the fitted kernel as
+#'   \code{attr(, "optim")}. Ignored when \code{kern = NULL}.
+#' @param max_iter,factr,pgtol Control parameters of \code{L-BFGS-B}
+#'   (see \code{\link[stats]{optim}}).
+#' @param track_trace If \code{TRUE}, the evaluations of the objective and of the gradient
+#'   are attached as \code{attr(, "trace")} (a data frame, one row per evaluation).
+#' @param df_warn A warning is issued below this many replicates (residual degrees of
+#'   freedom when \code{reml = TRUE}). Default 8.
+#' @param incomplete \code{"error"} (default) stops when a replicate lacks some positions of
+#'   its group; \code{"drop"} removes those replicates.
+#'
+#' @return With \code{kern = NULL}, a diagonal kernel (or, with \code{pooled = FALSE}, a
+#'   named list of them). Otherwise the fitted kernel (or a named list when
+#'   \code{pooled = FALSE}) with attributes \code{convergence} (0 = success) and
+#'   \code{value} (the final negative log-likelihood), and \code{trace} / \code{optim} when
+#'   requested.
+#' @export
+#'
+#' @examples
+#' data <- simu_db_kernel(nb_position = 8, nb_group = 2, nb_sample = 6)
+#' kern <- keRnel::variance_kernel(variance = 1) * keRnel::se_kernel(length_scale = 1) +
+#'   keRnel::white_noise_kernel(noise = 1)
+#' fit <- fit_kernel(data, kern)
+#' attr(fit, "convergence")
+#' posterior_mean(data, kern = fit)
+#'
+#' # REML, one kernel per group, and the optimiser's own output:
+#' fit_kernel(data, kern, reml = TRUE, pooled = FALSE, verbose = TRUE)
+#'
+#' # Closed-form diagonal kernel (no optimisation):
+#' fit_kernel(data)
+fit_kernel <- function(data, kern = NULL, mu_0 = NULL, lambda_0 = 1, reml = FALSE, pooled = TRUE,
+                       pen_diag = 1e-6, verbose = FALSE, max_iter = 1000, factr = 1e7, pgtol = 0,
+                       track_trace = FALSE, df_warn = 8, incomplete = c("error", "drop")) {
+  incomplete <- match.arg(incomplete)
+  prep <- prepare_data(data, incomplete = incomplete)
+  fit_kernel_core(prep, kern = kern, mu_0 = mu_0, lambda_0 = lambda_0, reml = reml, pooled = pooled,
+                  pen_diag = pen_diag, verbose = verbose, max_iter = max_iter, factr = factr,
+                  pgtol = pgtol, track_trace = track_trace, df_warn = df_warn)
 }

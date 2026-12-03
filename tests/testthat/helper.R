@@ -16,7 +16,7 @@ make_kernel <- function(hp = c(1.0, 1.0)) {
 
 make_data <- function(nb_id = 5, nb_group = 2, nb_sample = 1, seed = 42) {
   set.seed(seed)
-  simu_db(nb_id = nb_id, nb_group = nb_group, nb_sample = nb_sample)
+  simu_db(nb_position = nb_id, nb_group = nb_group, nb_sample = nb_sample)
 }
 
 # -- Posteriors ---------------------------------------------------------------
@@ -48,17 +48,14 @@ make_sample_distrib <- function(groups = c("G1", "G2"),
 
 # -- Hand-crafted posterior list (posterior_mean() output format) -------
 # Format: list(kernels = <named list of matrices keyed by Input value strings>,
-#              groups  = <named list per group with muk, id_to_input, kernel_key, scale>)
+#              groups  = <named list per group with muk, kernel_key, scale>)
 
 make_simple_results <- function(n_groups = 2, n_ids = 2) {
   groups   <- paste0("g", seq_len(n_groups))
   ids      <- paste0("ID_", seq_len(n_ids))
   inputs   <- seq_len(n_ids) * 1.0
   kern_mat <- diag(n_ids)
-  dimnames(kern_mat) <- list(
-    BayesOmics:::format_input_key(inputs),
-    BayesOmics:::format_input_key(inputs)
-  )
+  dimnames(kern_mat) <- list(ids, ids)
 
   list(
     kernels = list(k = kern_mat),
@@ -66,7 +63,6 @@ make_simple_results <- function(n_groups = 2, n_ids = 2) {
       lapply(seq_len(n_groups), function(g) {
         list(
           muk         = stats::setNames(seq_len(n_ids) * g * 1.0, ids),
-          id_to_input = stats::setNames(inputs, ids),
           kernel_key  = "k",
           scale       = 1
         )
@@ -133,7 +129,7 @@ make_custom_results <- function(groups_spec) {
     key <- NULL
     for (existing_key in names(kernels)) {
       existing <- kernels[[existing_key]]
-      if (identical(dim(existing), dim(raw)) &&
+      if (identical(dim(existing), dim(raw)) && identical(rownames(existing), ids) &&
           isTRUE(all.equal(unname(existing), unname(raw)))) {
         key <- existing_key
         break
@@ -142,16 +138,12 @@ make_custom_results <- function(groups_spec) {
     if (is.null(key)) {
       key  <- paste0("k", length(kernels) + 1)
       kmat <- raw
-      dimnames(kmat) <- list(
-        BayesOmics:::format_input_key(inputs),
-        BayesOmics:::format_input_key(inputs)
-      )
+      dimnames(kmat) <- list(ids, ids)
       kernels[[key]] <- kmat
     }
 
     groups[[gname]] <- list(
       muk         = spec$muk,
-      id_to_input = stats::setNames(inputs, ids),
       kernel_key  = key,
       scale       = scale
     )

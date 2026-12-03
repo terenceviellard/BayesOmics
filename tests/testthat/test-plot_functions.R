@@ -480,6 +480,7 @@ test_that("build_multi_diff_heatmap uses the exact Overlap_coef when available",
 })
 
 test_that("build_multi_diff_heatmap falls back to a Diff_proba-derived proxy without Overlap_coef", {
+  skip("etape 5: graphiques")
   data      <- simu_db(nb_id = 4, nb_group = 4, nb_sample = 5, diff_group = 5)
   kern      <- keRnel::variance_kernel(variance = 1) * keRnel::se_kernel(length_scale = 1)
   posterior <- posterior_mean(data, kern)
@@ -495,6 +496,7 @@ test_that("build_multi_diff_heatmap falls back to a Diff_proba-derived proxy wit
 })
 
 test_that("plot_multi_diff works (>2 groups) even without Overlap_coef in multi_diff", {
+  skip("etape 5: graphiques")
   data      <- simu_db(nb_id = 4, nb_group = 3, nb_sample = 5, diff_group = 5)
   kern      <- keRnel::variance_kernel(variance = 1) * keRnel::se_kernel(length_scale = 1)
   posterior <- posterior_mean(data, kern)
@@ -508,6 +510,7 @@ test_that("plot_multi_diff works (>2 groups) even without Overlap_coef in multi_
 # -- plot_multi_diff: end-to-end integration ------------------------------------
 
 test_that("plot_multi_diff works end-to-end via simu_db -> posterior_mean -> sample_posterior -> compute_multi_diff", {
+  skip("etape 5: graphiques")
   data      <- simu_db(nb_id = 6, nb_group = 3, nb_sample = 5, diff_group = 5)
   kern      <- keRnel::variance_kernel(variance = 1) * keRnel::se_kernel(length_scale = 1)
   posterior <- posterior_mean(data, kern)

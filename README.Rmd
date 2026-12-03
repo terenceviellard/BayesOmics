@@ -50,14 +50,27 @@ Typical use cases:
 - Any experiment where the signal is expected to vary smoothly across the
   feature axis
 
+## Input format
+
+One row per measurement, with these columns (names are not case-sensitive):
+
+- `Group`: the condition being compared (required);
+- `Sample`: the replicate within a group (required);
+- `Output`: the measured value (required);
+- `Input` (or `Input_<name>` for several inputs, e.g. `Input_day`, `Input_pos`): the position of the measurement along the axis the kernel acts on. Omit it for a univariate analysis;
+- `Feature` (optional): the analysed unit, e.g. a protein. Each `Feature` is an independent analysis; the core functions work on one `Feature` at a time.
+
+BayesOmics identifies positions internally (`.id`, built from the exact `Input` values), so there is no `ID` column to supply.
+
 ## Key assumptions
 
-- Groups measured at the **same set of Input values** (same feature positions)
-  share one kernel matrix, which allows the exact closed-form OVL; otherwise
-  the OVL is estimated by Monte Carlo automatically.
-- Within a group, every feature (`ID`) must have the **same number of
-  replicates** (`Sample`).
-- Groups being compared must cover the **same set of IDs**.Groups may have different numbers of replicates.
+- Groups measured at the **same positions** share one kernel matrix.
+- Within a group, every position must have the **same number of
+  replicates** (`Sample`); use `incomplete = "drop"` to discard incomplete
+  replicates instead of stopping.
+- Groups being compared must cover the **same set of positions**. Groups
+  may have different numbers of replicates.
+- The noise is part of the kernel (e.g. `+ keRnel::white_noise_kernel()`).
 
 See [Troubleshooting](https://terenceviellard.github.io/BayesOmics/articles/troubleshooting.html)
 for the exact error raised when these conditions are not met.

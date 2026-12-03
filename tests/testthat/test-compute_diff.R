@@ -8,11 +8,11 @@ test_that("calculate_group_overlaps errors when a group is missing required elem
   bad <- list(
     kernels = list(),
     groups  = list(
-      g1 = list(muk = c(0), id_to_input = c(a = 1), kernel_key = "k", scale = 1),
+      g1 = list(muk = c(0), kernel_key = "k", scale = 1),
       g2 = list(muk = c(0))
     )
   )
-  expect_error(calculate_group_overlaps(bad), "muk.*id_to_input|id_to_input.*muk")
+  expect_error(calculate_group_overlaps(bad), "muk.*kernel_key|kernel_key.*muk")
 })
 
 # -- calculate_group_overlaps: return structure ---------------------------------
