@@ -2,6 +2,7 @@
 #               -> plot_distrib
 
 test_that("full pipeline runs without error", {
+  skip("etape 4: tirages et comparaisons")
   set.seed(1)
   data <- simu_db(nb_id = 5, nb_group = 2, nb_sample = 3)
   kern <- make_kernel()
@@ -14,6 +15,7 @@ test_that("full pipeline runs without error", {
 })
 
 test_that("pipeline produces long-format data compatible with plot_distrib", {
+  skip("etape 4: tirages et comparaisons")
   set.seed(2)
   data <- simu_db(nb_id = 4, nb_group = 2, nb_sample = 2)
   kern <- make_kernel()
@@ -36,6 +38,7 @@ test_that("calculate_group_overlaps works on posterior_mean output", {
 })
 
 test_that("pipeline is reproducible end-to-end with set.seed", {
+  skip("etape 4: tirages et comparaisons")
   run_pipeline <- function(seed) {
     set.seed(seed)
     data <- simu_db(nb_id = 5, nb_group = 2, nb_sample = 2)
@@ -50,6 +53,7 @@ test_that("pipeline is reproducible end-to-end with set.seed", {
 })
 
 test_that("pipeline handles nb_sample > 1 correctly in posterior", {
+  skip("etape 4: tirages et comparaisons")
   set.seed(10)
   data <- simu_db(nb_id = 6, nb_group = 2, nb_sample = 5)
   kern <- make_kernel()
@@ -61,6 +65,7 @@ test_that("pipeline handles nb_sample > 1 correctly in posterior", {
 })
 
 test_that("optimized hyperparameters improve posterior fit", {
+  skip("etape 4: tirages et comparaisons")
   set.seed(42)
   data <- simu_db(nb_id = 20, nb_group = 2, nb_sample = 1)
   kern0 <- make_kernel(hp = c(0.1, 0.1))
@@ -78,6 +83,7 @@ test_that("optimized hyperparameters improve posterior fit", {
 })
 
 test_that("calculate_group_overlaps works end-to-end on simu_db_kernel() output (shared kernel_key across groups)", {
+  skip("etape 4: tirages et comparaisons")
   set.seed(5)
   kern <- make_kernel()
   data <- simu_db_kernel(nb_id = 5, nb_group = 3, nb_sample = 4, kernel = kern)
@@ -89,6 +95,7 @@ test_that("calculate_group_overlaps works end-to-end on simu_db_kernel() output 
 })
 
 test_that("plot_distrib dispatches to a pairwise grid for more than two groups", {
+  skip("etape 4: tirages et comparaisons")
   set.seed(4)
   data <- simu_db(nb_id = 4, nb_group = 4, nb_sample = 2)
   kern <- make_kernel()

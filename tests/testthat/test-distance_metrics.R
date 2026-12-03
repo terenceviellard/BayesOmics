@@ -8,11 +8,11 @@ test_that("compute_group_diff errors when a group is missing required elements",
   bad <- list(
     kernels = list(),
     groups  = list(
-      g1 = list(muk = c(0), id_to_input = c(a = 1), kernel_key = "k", scale = 1),
+      g1 = list(muk = c(0), kernel_key = "k", scale = 1),
       g2 = list(muk = c(0))
     )
   )
-  expect_error(compute_group_diff(bad, mahalanobis_metric()), "muk.*id_to_input|id_to_input.*muk")
+  expect_error(compute_group_diff(bad, mahalanobis_metric()), "muk.*kernel_key|kernel_key.*muk")
 })
 
 test_that("compute_group_diff errors when 'metric' is not a distance_metric", {
@@ -235,7 +235,7 @@ test_that("marginal_metric(ovl_metric()) resists the joint-overlap collapse rela
   # OVL requires every dimension to overlap simultaneously and collapses
   # toward 0, while the marginal average of per-ID OVLs does not.
   set.seed(42)
-  data <- simu_db(nb_id = 10, nb_group = 2, nb_sample = 5, diff_group = 3)
+  data <- simu_db(nb_position = 10, nb_group = 2, nb_sample = 5, diff_group = 3)
   kern <- keRnel::variance_kernel(variance = 1) * keRnel::se_kernel(length_scale = 1)
   posterior <- posterior_mean(data, kern)
 

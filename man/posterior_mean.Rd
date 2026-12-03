@@ -7,123 +7,78 @@
 posterior_mean(
   data,
   kern = NULL,
-  mu_0 = 1,
+  mu_0 = NULL,
   lambda_0 = 1,
-  obs_noise = 0,
   pooled = TRUE,
-  df_warn = 8
+  df_warn = 8,
+  reml = FALSE,
+  incomplete = c("error", "drop")
 )
 }
 \arguments{
-\item{data}{A data frame containing the data to be analyzed. Must include
-columns 'Group' and 'Output'. 'ID' and 'Input' are optional, but must be
-supplied together or omitted together: if BOTH are missing,
-\code{posterior_mean()} runs in \strong{univariate mode} (a warning is issued)
--- each group is treated as a single feature (a dummy constant
-'ID'/'Input' is added internally), with no cross-feature correlation
-structure, exactly the \code{nb_id = 1} case validated in
-\code{dev/univariate/NOTES_univariate.md}. Supplying only one of the two
-is ambiguous and errors instead. Supply both 'ID' and 'Input' (plus
-'Input_ID' for a multi-dimensional Input) for the general multi-feature
-case.}
+\item{data}{A data frame, see Details.}
 
-\item{kern}{A kernel object (from the keRnel package) used to compute
-pairwise covariances, or a named list of kernel objects (one entry per
-group in \code{data}, e.g. from \code{\link{fit_kernel}(..., group_col =
-"Group", pooled = FALSE)}) to give each group its own, independently
-fitted kernel -- every group then gets its own \code{kernel_key}, so
-metrics with \code{requires_shared_kernel() == TRUE} (e.g.
-\code{\link{ovl_metric}}) cannot compare them (same caveat as
-\code{pooled = FALSE} below). Defaults to \code{NULL}, in which case a diagonal
-(\code{keRnel::white_noise_kernel()}) kernel is built automatically from a
-closed-form residual-variance estimate -- the exact REML minimizer
-\code{fit_kernel(..., group_col = "Group")} would converge to numerically,
-computed directly instead (see \code{resolve_closed_form_kernel()} in
-\code{R/optim_kernel.R} and \code{dev/univariate/NOTES_univariate.md} for
-the derivation). This is the natural default in univariate mode, but also
-works with a real 'ID'/'Input' design (every feature is then treated as
-independent -- no spatial structure -- unlike a real kernel fit via
-\code{fit_kernel()}, which must be supplied explicitly via \code{kern} for
-that).}
+\item{kern}{A kernel object (from the keRnel package) used to compute pairwise
+covariances, or a named list of kernel objects (one per group) to give each group its
+own kernel; metrics that require a shared kernel cannot then compare the groups.
+Defaults to \code{NULL}: a diagonal kernel fitted in closed form (see Details).
+Noise is part of the kernel (e.g. \code{+ keRnel::white_noise_kernel()}).}
 
-\item{mu_0}{Prior mean parameter.}
+\item{mu_0}{Prior mean: \code{NULL} (default, the mean of all \code{Output} values), one
+number, or one number per position.}
 
-\item{lambda_0}{Prior precision parameter.}
+\item{lambda_0}{Prior weight, a positive number (default 1).}
 
-\item{obs_noise}{Fixed, known observation-noise variance to add back into
-the posterior covariance (see \code{get_sigmak()}'s \verb{@details}). Needed
-whenever \code{kern}'s hyperparameters were fit with \code{fit_kernel(..., prior_cov = )} treating that same value as a separate additive nugget rather than
-composing it into \code{kern} itself (e.g. via a \code{NoiseKernel()} term) --
-otherwise the reported credible interval only reflects uncertainty about
-whatever correlated structure the kernel captures BEYOND that fixed
-noise floor, which collapses toward zero whenever there is little such
-structure to find (the exact mechanism behind BayesOmics's severe
-under-coverage on ProteoBayes's own univariate/multivariate paper
-scenarios, \code{dev/benchmark_server/E11_proteobayes_paper_replay_server.R}).
-Defaults to 0 (previous behavior: \code{kern}'s own HPs assumed to already
-capture the full marginal variance).}
+\item{pooled}{Only used when \code{kern = NULL}. If \code{TRUE} (default), one noise
+variance is shared by every group; if \code{FALSE}, each group gets its own, and the
+groups then never share a kernel.}
 
-\item{pooled}{Only used when \code{kern = NULL}. If \code{TRUE} (default), a
-single noise variance is estimated and shared by every group (more
-residual degrees of freedom, assumes homogeneous noise across groups). If
-\code{FALSE}, each group gets its own independently-estimated variance
-(heteroscedastic); groups then never share a \code{kernel_key}, so
-metrics with \code{requires_shared_kernel() == TRUE} (e.g.
-\code{\link{ovl_metric}}) cannot compare them. Ignored when \code{kern} is
-supplied directly.}
+\item{df_warn}{Only used when \code{kern = NULL}. A warning is issued below this many
+replicates (residual degrees of freedom when \code{reml = TRUE}). Default 8.}
 
-\item{df_warn}{Only used when \code{kern = NULL}. A \code{warning()} is
-issued whenever the residual degrees of freedom backing a closed-form
-variance estimate fall below this (the estimate runs but is noisy); an
-\code{error()} is always raised at 0 or fewer degrees of freedom
-(the estimate is undefined). Defaults to \code{8} (see
-\code{dev/optim_exploration/14_group_and_id_demean/README.md}, point 3:
-empirically, the fitted variance's coefficient of variation drops below
-0.5 around 8 residual degrees of freedom).}
+\item{reml}{Only used when \code{kern = NULL}. \code{FALSE} (default): likelihood of the
+paper; \code{TRUE}: REML.}
+
+\item{incomplete}{\code{"error"} (default) stops when a replicate lacks some positions of
+its group; \code{"drop"} removes those replicates.}
 }
 \value{
-A list with two elements:
-\describe{
-\item{\code{kernels}}{A named list of kernel/correlation matrices, one per
-distinct set of Input positions found across groups. Each matrix has
-\code{dimnames} set to a string key per position (see
-\code{row_input_key()}), and is shared by reference across every group
-with that same set of positions (no duplication).}
-\item{\code{groups}}{A named list (one entry per group) with: \code{muk},
-a named vector of posterior means keyed by ID; \code{id_to_input}, an
-n_ids x D matrix (\code{rownames = ID}) giving that group's ID -> Input
-position mapping; \code{kernel_key}, which entry of \code{kernels} to
-use; \code{scale}, the divisor (\code{n_obs + lambda_0}) applied to
-that kernel matrix to get the posterior covariance; and
-\code{obs_noise} (this call's value, reused by \code{get_sigmak()}). The
-(internal) \code{get_sigmak()} helper reconstructs the actual
-(ID-aligned) posterior covariance matrix for a group.}
-}
+A list of class \code{bayesomics_posterior} with \code{kernels} (kernel matrices
+named by position, shared by reference between groups with the same positions),
+\code{groups} (per group: \code{muk}, the posterior mean named by position;
+\code{kernel_key}; \code{scale}, the divisor \eqn{N + \lambda_0} applied to the kernel
+matrix to get the posterior covariance; \code{n_obs}), \code{positions} (table of the
+positions with a readable \code{label}), \code{prior} (\code{mu_0}, \code{lambda_0}) and
+\code{kernel}. The internal \code{get_sigmak()} rebuilds the covariance of a group.
 }
 \description{
-This function computes the posterior means for different groups within a dataset.
-It expects the input data frame to contain a column named 'Group' that identifies
-the groups, as well as columns 'ID', 'Output', and 'Input' -- and, for a
-multi-dimensional Input, an additional 'Input_ID' column (see
-\code{\link{normalize_input_cols}}): one row per (Group, ID, Sample,
-Input_ID), with 'Output' repeated identically across the rows of one
-observation. A legacy data frame with just a single 'Input' column (no
-'Input_ID') keeps working unchanged.
+Posterior distribution of the mean of every group, given a kernel:
 }
 \details{
-The posterior distribution is given by:
-
 \eqn{p(\mathbf{\mu} \mid y_1, \dots, y_N, \Sigma_{\hat{\theta}}) = \mathcal{N}\left(\mathbf{\mu}; \ \dfrac{\lambda_0 \mu_0 + \sum_{n=1}^{N} y_n}{N + \lambda_0}, \dfrac{1}{N + \lambda_0} \Sigma_{\hat{\theta}}\right)}
+
+Column names are not case-sensitive. The data must contain \code{Output},
+\code{Group} and \code{Sample} (the replicate or individual), and optionally
+\code{Input} (one input) or \code{Input_<name>} (one column per input); with no
+input column the function runs in \strong{univariate mode} (a warning is issued): each
+group is a single position. A \code{Feature} column may be present but must have a
+single value here. Each (group, sample) must be observed at every position of its
+group. The positions are identified internally; the user never supplies an identifier.
+
+With \code{kern = NULL} a diagonal kernel (every position independent) is fitted in
+closed form: with the likelihood of the paper (the default) the noise variance is
+\eqn{\lambda_0/(\lambda_0+1) \sum (y-\mu_0)^2 / N}; with \code{reml = TRUE} it is the
+REML estimate from the residuals around each group's own mean, which uses neither
+\eqn{\mu_0} nor \eqn{\lambda_0}.
 }
 \examples{
-data <- simu_db(nb_id = 8, nb_group = 2, nb_sample = 5)
+data <- simu_db(nb_position = 8, nb_group = 2, nb_sample = 5)
 kern <- keRnel::variance_kernel(variance = 1) * keRnel::se_kernel(length_scale = 1)
 posterior <- posterior_mean(data, kern)
 posterior$groups[["1"]]$muk
 
-# Univariate mode (single CpG/feature): no 'ID'/'Input' columns, no kernel
-# object needed -- a warning is issued and the noise variance is estimated
-# in closed form (pooled across every group by default):
+# Univariate mode (a single position): no input column, no kernel needed --
+# a warning is issued and the noise variance is estimated in closed form:
 cpg <- data.frame(
   Group  = rep(c("A", "B"), each = 5),
   Sample = rep(1:5, 2),

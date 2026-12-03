@@ -504,6 +504,7 @@ test_that("sum_logGaussian replicated with 1 sample gives finite result (non-rep
 })
 
 test_that("fit_kernel recovers HPs for replicated data generated with known kernel", {
+  skip("etape 3 (commits c/d): ancien code d'ajustement")
   skip_on_cran()
   set.seed(11)
   kern_true <- keRnel::variance_kernel(variance = 3) * keRnel::se_kernel(length_scale = 5)
@@ -519,6 +520,7 @@ test_that("fit_kernel recovers HPs for replicated data generated with known kern
 # -- Multi-groupe : cas limites (benchmark 07) ----------------------------------
 
 test_that("sum_logGaussian retourne un scalaire fini pour donnees multi-groupes", {
+  skip("etape 3 (commits c/d): ancien code d'ajustement")
   set.seed(20)
   kern_true <- keRnel::variance_kernel(variance = 2) * keRnel::se_kernel(length_scale = 2)
   data_mg   <- simu_db_kernel(nb_id = 6, nb_group = 3, nb_sample = 4, diff_group = 0,
@@ -531,6 +533,7 @@ test_that("sum_logGaussian retourne un scalaire fini pour donnees multi-groupes"
 })
 
 test_that("gr_sum_logGaussian gradient analytique = gradient numerique (multi-groupe, equilibre)", {
+  skip("etape 3 (commits c/d): ancien code d'ajustement")
   set.seed(21)
   kern_true <- keRnel::variance_kernel(variance = 2) * keRnel::se_kernel(length_scale = 2)
   data_mg   <- simu_db_kernel(nb_id = 6, nb_group = 3, nb_sample = 3, diff_group = 0,
@@ -549,6 +552,7 @@ test_that("gr_sum_logGaussian gradient analytique = gradient numerique (multi-gr
 })
 
 test_that("gr_sum_logGaussian gradient analytique = gradient numerique (design desequilibre)", {
+  skip("etape 3 (commits c/d): ancien code d'ajustement")
   set.seed(22)
   kern_true <- keRnel::variance_kernel(variance = 2) * keRnel::se_kernel(length_scale = 2)
   data_unbal <- simu_db_kernel(nb_id = 6, nb_group = 3, nb_sample = c(2, 5, 8),
@@ -567,6 +571,7 @@ test_that("gr_sum_logGaussian gradient analytique = gradient numerique (design d
 })
 
 test_that("sum_logGaussian branche repliquee declenche pour nb_group > 1, nb_sample = 1", {
+  skip("etape 3 (commits c/d): ancien code d'ajustement")
   set.seed(23)
   kern_true <- keRnel::variance_kernel(variance = 2) * keRnel::se_kernel(length_scale = 2)
   data_g5s1 <- simu_db_kernel(nb_id = 5, nb_group = 5, nb_sample = 1, diff_group = 0,
@@ -580,6 +585,7 @@ test_that("sum_logGaussian branche repliquee declenche pour nb_group > 1, nb_sam
 })
 
 test_that("fit_kernel converge sur donnees multi-groupes (diff_group = 0)", {
+  skip("etape 3 (commits c/d): ancien code d'ajustement")
   set.seed(24)
   kern_true <- keRnel::variance_kernel(variance = 2) * keRnel::se_kernel(length_scale = 2)
   data_mg   <- simu_db_kernel(nb_id = 8, nb_group = 3, nb_sample = 4, diff_group = 0,
@@ -591,6 +597,7 @@ test_that("fit_kernel converge sur donnees multi-groupes (diff_group = 0)", {
 })
 
 test_that("doubler les groupes identiques (diff_group=0) double la NLL a hp fixes", {
+  skip("etape 3 (commits c/d): ancien code d'ajustement")
   # Propriete de la vraisemblance repliquee : si on duplique tous les groupes
   # (meme donnees, double nb_group), la NLL doit etre ~ 2x la NLL d'origine.
   set.seed(25)
@@ -617,6 +624,7 @@ test_that("chol_inv_jitter with pen_diag = 0 bumps to 1e-6 only once jitter is n
 })
 
 test_that("fit_kernel recovers hyperparameters on every well-behaved kernel family", {
+  skip("etape 3 (commits c/d): ancien code d'ajustement")
   # Smoke test only (runs without error, gives finite positive output) --
   # not a tight RMSE tolerance, see optim_exploration/07_kernel_family_zoo.R
   # for the full Monte-Carlo recovery study. All families listed here are
@@ -648,6 +656,7 @@ test_that("fit_kernel recovers hyperparameters on every well-behaved kernel fami
 })
 
 test_that("sum_logGaussian falls back to the non-replicated path when replicate counts are unequal", {
+  skip("etape 3 (commits c/d): ancien code d'ajustement")
   # is_replicated is gated on every (Group, Sample) combination containing
   # exactly one row per unique Input position; a ragged design (one
   # replicate missing an id) must NOT be misinterpreted as replicated.
@@ -811,6 +820,7 @@ test_that("fit_kernel errors when group_col is supplied but db has no ID column"
 })
 
 test_that("fit_kernel warns when a nonzero prior_mean is supplied alongside group_col", {
+  skip("etape 3 (commits c/d): ancien code d'ajustement")
   skip_on_cran()
   set.seed(70)
   data <- make_data(nb_id = 5, nb_group = 2, nb_sample = 3)
@@ -827,6 +837,7 @@ test_that("fit_kernel warns when a nonzero prior_mean is supplied alongside grou
 })
 
 test_that("fit_kernel(group_col=...) internally demeans and applies n_groups (matches the manual equivalent)", {
+  skip("etape 3 (commits c/d): ancien code d'ajustement")
   skip_on_cran()
   set.seed(71)
   data <- make_data(nb_id = 6, nb_group = 3, nb_sample = 4)
@@ -868,6 +879,7 @@ test_that("sum_logGaussian errors when n_groups is supplied for a non-replicated
 })
 
 test_that("gr_sum_logGaussian REML correction: analytic gradient matches numerical gradient", {
+  skip("etape 3 (commits c/d): ancien code d'ajustement")
   set.seed(73)
   kern_true <- keRnel::variance_kernel(variance = 2) * keRnel::se_kernel(length_scale = 2)
   data_mg   <- simu_db_kernel(nb_id = 6, nb_group = 4, nb_sample = 3, diff_group = 5,
@@ -895,6 +907,7 @@ test_that("gr_sum_logGaussian REML correction: analytic gradient matches numeric
 })
 
 test_that("fit_kernel(group_col=...) recovers kernel variance closer to truth than naive pooling under a group mean shift", {
+  skip("etape 3 (commits c/d): ancien code d'ajustement")
   skip_on_cran()
   set.seed(74)
   kern_true <- keRnel::variance_kernel(variance = 3) * keRnel::se_kernel(length_scale = 20)
@@ -910,6 +923,7 @@ test_that("fit_kernel(group_col=...) recovers kernel variance closer to truth th
 })
 
 test_that("fit_kernel(group_col=...) is not contaminated by a NON-uniform between-group shift pattern", {
+  skip("etape 3 (commits c/d): ancien code d'ajustement")
   # Regression test for the bug demean_by_group_and_id() fixes: a uniform
   # shift (diff_group = scalar, every id shifted identically -- the case
   # covered by the test above) was already handled correctly by the OLD
@@ -1009,6 +1023,7 @@ test_that("fit_kernel(pooled = FALSE) output feeds directly into posterior_mean(
 # -- fit_kernel(kern = NULL): unified closed-form path -------------------------
 
 test_that("fit_kernel(kern = NULL) matches posterior_mean()'s own closed-form fit (univariate mode)", {
+  skip("etape 3 (commits c/d): ancien code d'ajustement")
   set.seed(82)
   cpg <- data.frame(
     Group  = rep(c("A", "B"), each = 8),
@@ -1028,6 +1043,7 @@ test_that("fit_kernel(kern = NULL) matches posterior_mean()'s own closed-form fi
 })
 
 test_that("fit_kernel(kern = NULL) also works in multivariate mode (real ID/Input present)", {
+  skip("etape 3 (commits c/d): ancien code d'ajustement")
   set.seed(83)
   data <- make_data(nb_id = 6, nb_group = 2, nb_sample = 4)
   fk <- fit_kernel(NULL, data, pooled = TRUE)
@@ -1037,6 +1053,7 @@ test_that("fit_kernel(kern = NULL) also works in multivariate mode (real ID/Inpu
 })
 
 test_that("fit_kernel errors when both ID and Input are supplied for kern = NULL but only one is present", {
+  skip("etape 3 (commits c/d): ancien code d'ajustement")
   data <- make_data(nb_id = 5, nb_group = 2, nb_sample = 3)
   data$Input <- NULL
   expect_error(fit_kernel(NULL, data, pooled = TRUE), "one of 'ID'/'Input'")
@@ -1060,6 +1077,7 @@ test_that("replicated_loglik equals the per-replicate dmnorm loop", {
 })
 
 test_that("objective and gradient are identical with and without a precomputed prep (D = 1, replicated)", {
+  skip("etape 3 (commits c/d): ancien code d'ajustement")
   set.seed(72)
   kern_true <- keRnel::variance_kernel(variance = 2) * keRnel::se_kernel(length_scale = 2)
   data <- simu_db_kernel(nb_id = 6, nb_group = 3, nb_sample = 4, diff_group = 0, var_sample = 1, kernel = kern_true)

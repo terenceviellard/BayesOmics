@@ -114,3 +114,7 @@ input_matrix_by_id <- function(db, key_cols) {
 
   list(matrix = mat, keys = keys_df)
 }
+
+#' @noRd
+# Exact, round-trip-safe text form of a number: kept with `row_input_key()` until both are removed.
+format_input_key <- function(x) sprintf("%.17g", x)

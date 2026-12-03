@@ -23,10 +23,28 @@ resolve_mu0 <- function(mu_0, prep) {
 #' Scale `c = (lambda_0 + 1) / lambda_0` between the marginal covariance of a replicate and Sigma_theta
 #' @noRd
 marginal_scale <- function(lambda_0) {
+  check_lambda_0(lambda_0)
+  (lambda_0 + 1) / lambda_0
+}
+
+#' @noRd
+check_lambda_0 <- function(lambda_0) {
   if (!is.numeric(lambda_0) || length(lambda_0) != 1 || is.na(lambda_0) || lambda_0 <= 0) {
     stop("'lambda_0' must be a single positive number.", call. = FALSE)
   }
-  (lambda_0 + 1) / lambda_0
+  invisible(lambda_0)
+}
+
+#' Input values of the positions as a matrix (rows named by `.id`)
+#'
+#' One column per input; a single constant column when there is no input
+#' (univariate mode), so that a kernel can still be evaluated.
+#' @noRd
+position_matrix <- function(positions) {
+  inputs <- setdiff(names(positions), c(".id", "label"))
+  X <- if (length(inputs)) as.matrix(positions[inputs]) else matrix(0, nrow(positions), 1)
+  rownames(X) <- positions$.id
+  X
 }
 
 #' Warn when few replicates (or, for REML, residual degrees of freedom) are available
@@ -139,8 +157,8 @@ build_likelihood_data <- function(prep, groups = NULL, mu_0 = NULL, reml = FALSE
   Y <- matrix(NA_real_, nlevels(rep), nrow(pos), dimnames = list(levels(rep), pos$.id))
   Y[cbind(as.integer(rep), match(d$.id, pos$.id))] <- d$output
   stopifnot(!anyNA(Y))
-  inputs <- setdiff(names(pos), c(".id", "label"))
-  X <- if (length(inputs)) as.matrix(pos[inputs]) else matrix(0, nrow(pos), 1)
+  X <- position_matrix(pos)
+  dimnames(X) <- if (is.null(colnames(X))) NULL else list(NULL, colnames(X))
   grp <- sub("\r.*$", "", levels(rep))
   n_eff <- nrow(Y)
   if (reml) {

@@ -1,457 +1,220 @@
 #' @noRd
-# TODO: format_input_key() and get_sigmak() are @noRd (internal) but are
-# called directly from tests/testthat/ -- their signature is therefore a de
-# facto stable contract without being part of the public API. Either export
-# them officially or accept that test breakage on refactor is expected.
-format_input_key <- function(x) sprintf("%.17g", x)
-
-#' @noRd
 #'
-#' @details `group_entry$id_to_input` is either a named numeric vector (one
-#'   scalar position per ID -- the legacy/hand-crafted-fixture shape) or an
-#'   n_ids x D matrix with `rownames = ID` (the shape `posterior_mean()`
-#'   itself now always produces, D >= 1). Both are turned into one
-#'   `row_input_key()` string per ID, so re-indexing the shared kernel matrix
-#'   works identically either way.
-#' @details `group_entry$obs_noise` (added by `posterior_mean()`, default
-#'   0) is a fixed, known observation-noise variance to add back to the
-#'   kernel-derived covariance before dividing by `scale`. It exists because
-#'   HP-fitting workflows built around `fit_kernel(..., prior_cov = )` (see
-#'   `R/optim_kernel.R`'s `resolve_prior_cov()`) add `prior_cov` as a SEPARATE
-#'   additive nugget to the likelihood, so the fitted kernel's own HPs (e.g.
-#'   `variance`) only capture whatever correlated structure remains BEYOND
-#'   that fixed floor -- not the full marginal noise variance the posterior
-#'   formula `Sigma_theta / (N + lambda_0)` assumes. Passing the SAME
-#'   `prior_cov` used at fit time as `obs_noise` here reconstructs the correct
-#'   total variance. Left at its default of 0, behavior is unchanged from
-#'   before this parameter existed (kernel HPs assumed to already capture the
-#'   full marginal variance themselves, e.g. via an explicit `NoiseKernel()`
-#'   term composed into the kernel).
+#' @details Posterior covariance of one group: the kernel matrix of the group's
+#'   positions (shared by reference between groups with the same positions, see
+#'   `posterior_mean_core()`) divided by `group_entry$scale` (`N + lambda_0`).
+#'   Rows and columns are named by the positions' internal identifiers `.id`,
+#'   in the order of `names(group_entry$muk)`.
 get_sigmak <- function(group_entry, kernels) {
   ids <- names(group_entry$muk)
-  id_to_input <- group_entry$id_to_input
-  sub <- if (is.matrix(id_to_input)) id_to_input[ids, , drop = FALSE] else id_to_input[ids]
-  input_keys <- row_input_key(sub)
-  kern_mat <- kernels[[group_entry$kernel_key]]
-  noise <- group_entry$obs_noise
-  if (is.null(noise)) noise <- 0
-  sigmak <- (kern_mat[input_keys, input_keys, drop = FALSE] + diag(noise, length(ids))) / group_entry$scale
+  sigmak <- kernels[[group_entry$kernel_key]][ids, ids, drop = FALSE] / group_entry$scale
   dimnames(sigmak) <- list(ids, ids)
   sigmak
 }
 
+#' @noRd
+#'
+#' @details Resolves the `kern` argument of `posterior_mean_core()`: `NULL`
+#'   (diagonal kernel fitted in closed form), one kernel shared by every group,
+#'   or a named list with one kernel per group.
+resolve_kernels <- function(kern, prep, mu_0, lambda_0, pooled, df_warn, reml) {
+  groups <- unique(prep$data$group)
+  if (is.null(kern)) {
+    return(closed_form_noise_kernel(prep, mu_0 = mu_0, lambda_0 = lambda_0, pooled = pooled,
+                                    df_warn = df_warn, reml = reml))
+  }
+  is_list <- is.list(kern) && !inherits(kern, "kernel") && length(kern) > 0 &&
+    all(vapply(kern, inherits, logical(1), "kernel"))
+  if (!inherits(kern, "kernel") && !is_list) {
+    stop("'kern' must be a kernel object from the keRnel package, or a named list of kernel ",
+         "objects (one per group).", call. = FALSE)
+  }
+  if (is_list) {
+    missing_groups <- setdiff(groups, names(kern))
+    if (length(missing_groups)) {
+      stop("'kern' is a named list but has no entry for group(s): ",
+           paste(missing_groups, collapse = ", "), ".", call. = FALSE)
+    }
+  }
+  kern
+}
+
+#' Posterior of ONE analysis (one Feature, one Block)
+#'
+#' @param prep Output of `prepare_data()`.
+#' @inheritParams posterior_mean
+#' @return A list of class `bayesomics_posterior` with
+#'   * `kernels`: named list of kernel matrices, one per distinct set of
+#'     positions (named by their `.id`, shared by reference between the groups
+#'     that have these positions);
+#'   * `groups`: one entry per group with `muk` (posterior mean, named by
+#'     `.id`), `kernel_key` (entry of `kernels`), `scale` (`N + lambda_0`) and
+#'     `n_obs` (number of replicates `N`);
+#'   * `positions`, `prior` (`mu_0` per position, `lambda_0`), `kernel` (the
+#'     kernel(s) used), `feature`, `block`, `columns`.
+#' @noRd
+posterior_mean_core <- function(prep, kern = NULL, mu_0 = NULL, lambda_0 = 1, pooled = TRUE,
+                                df_warn = 8, reml = FALSE) {
+  check_lambda_0(lambda_0)
+  d    <- prep$data
+  pos  <- prep$positions
+  mu   <- stats::setNames(resolve_mu0(mu_0, prep), pos$.id)
+  kern <- resolve_kernels(kern, prep, mu_0, lambda_0, pooled, df_warn, reml)
+  kern_is_shared <- inherits(kern, "kernel")
+  X <- position_matrix(pos)
+
+  # Kernel matrices are cached by their set of positions: two groups with the
+  # same positions share the same matrix object (no duplication). With one
+  # kernel per group, the group name is part of the key so that groups never
+  # share a matrix (and a metric that requires a shared kernel refuses them).
+  # The key is hashed because it is used as an R symbol name (10,000-byte limit).
+  cache <- new.env(hash = TRUE, parent = emptyenv())
+
+  groups <- unique(d$group)
+  entries <- lapply(groups, function(g) {
+    dg   <- d[d$group == g, , drop = FALSE]
+    ids  <- pos$.id[pos$.id %in% dg$.id]            # positions order, only those of the group
+    n    <- length(unique(dg$sample))
+    sums <- tapply(dg$output, dg$.id, sum)[ids]
+    muk  <- (lambda_0 * mu[ids] + sums) / (n + lambda_0)
+
+    key <- rlang::hash(if (kern_is_shared) paste(ids, collapse = ";;") else paste0(g, "\r", paste(ids, collapse = ";;")))
+    if (!exists(key, envir = cache, inherits = FALSE)) {
+      kern_g <- if (kern_is_shared) kern else kern[[g]]
+      mat <- keRnel::evaluate(kern_g, X[ids, , drop = FALSE], X[ids, , drop = FALSE])
+      dimnames(mat) <- list(ids, ids)
+      assign(key, mat, envir = cache)
+    }
+    list(muk = stats::setNames(as.numeric(muk), ids), kernel_key = key, scale = n + lambda_0,
+         n_obs = as.integer(n))
+  })
+  names(entries) <- groups
+
+  structure(
+    list(kernels = as.list(cache), groups = entries, positions = pos,
+         prior = list(mu_0 = mu, lambda_0 = lambda_0), kernel = kern,
+         feature = prep$feature, block = prep$block, columns = prep$columns),
+    class = "bayesomics_posterior"
+  )
+}
+
 #' Compute Posterior Means for Different Groups
 #'
-#' This function computes the posterior means for different groups within a dataset.
-#' It expects the input data frame to contain a column named 'Group' that identifies
-#' the groups, as well as columns 'ID', 'Output', and 'Input' -- and, for a
-#' multi-dimensional Input, an additional 'Input_ID' column (see
-#' \code{\link{normalize_input_cols}}): one row per (Group, ID, Sample,
-#' Input_ID), with 'Output' repeated identically across the rows of one
-#' observation. A legacy data frame with just a single 'Input' column (no
-#' 'Input_ID') keeps working unchanged.
-#'
-#' The posterior distribution is given by:
+#' Posterior distribution of the mean of every group, given a kernel:
 #'
 #' \eqn{p(\mathbf{\mu} \mid y_1, \dots, y_N, \Sigma_{\hat{\theta}}) = \mathcal{N}\left(\mathbf{\mu}; \ \dfrac{\lambda_0 \mu_0 + \sum_{n=1}^{N} y_n}{N + \lambda_0}, \dfrac{1}{N + \lambda_0} \Sigma_{\hat{\theta}}\right)}
 #'
-#' @importFrom dplyr %>%
+#' @details Column names are not case-sensitive. The data must contain \code{Output},
+#'   \code{Group} and \code{Sample} (the replicate or individual), and optionally
+#'   \code{Input} (one input) or \code{Input_<name>} (one column per input); with no
+#'   input column the function runs in **univariate mode** (a warning is issued): each
+#'   group is a single position. A \code{Feature} column may be present but must have a
+#'   single value here. Each (group, sample) must be observed at every position of its
+#'   group. The positions are identified internally; the user never supplies an identifier.
+#'
+#'   With \code{kern = NULL} a diagonal kernel (every position independent) is fitted in
+#'   closed form: with the likelihood of the paper (the default) the noise variance is
+#'   \eqn{\lambda_0/(\lambda_0+1) \sum (y-\mu_0)^2 / N}; with \code{reml = TRUE} it is the
+#'   REML estimate from the residuals around each group's own mean, which uses neither
+#'   \eqn{\mu_0} nor \eqn{\lambda_0}.
+#'
 #' @importFrom stats setNames
-#' @importFrom rlang .data
-#' @param data A data frame containing the data to be analyzed. Must include
-#'   columns 'Group' and 'Output'. 'ID' and 'Input' are optional, but must be
-#'   supplied together or omitted together: if BOTH are missing,
-#'   \code{posterior_mean()} runs in **univariate mode** (a warning is issued)
-#'   -- each group is treated as a single feature (a dummy constant
-#'   'ID'/'Input' is added internally), with no cross-feature correlation
-#'   structure, exactly the \code{nb_id = 1} case validated in
-#'   \code{dev/univariate/NOTES_univariate.md}. Supplying only one of the two
-#'   is ambiguous and errors instead. Supply both 'ID' and 'Input' (plus
-#'   'Input_ID' for a multi-dimensional Input) for the general multi-feature
-#'   case.
-#' @param kern A kernel object (from the keRnel package) used to compute
-#'   pairwise covariances, or a named list of kernel objects (one entry per
-#'   group in \code{data}, e.g. from \code{\link{fit_kernel}(..., group_col =
-#'   "Group", pooled = FALSE)}) to give each group its own, independently
-#'   fitted kernel -- every group then gets its own \code{kernel_key}, so
-#'   metrics with \code{requires_shared_kernel() == TRUE} (e.g.
-#'   \code{\link{ovl_metric}}) cannot compare them (same caveat as
-#'   \code{pooled = FALSE} below). Defaults to \code{NULL}, in which case a diagonal
-#'   (\code{keRnel::white_noise_kernel()}) kernel is built automatically from a
-#'   closed-form residual-variance estimate -- the exact REML minimizer
-#'   \code{fit_kernel(..., group_col = "Group")} would converge to numerically,
-#'   computed directly instead (see \code{resolve_closed_form_kernel()} in
-#'   \code{R/optim_kernel.R} and \code{dev/univariate/NOTES_univariate.md} for
-#'   the derivation). This is the natural default in univariate mode, but also
-#'   works with a real 'ID'/'Input' design (every feature is then treated as
-#'   independent -- no spatial structure -- unlike a real kernel fit via
-#'   \code{fit_kernel()}, which must be supplied explicitly via \code{kern} for
-#'   that).
-#' @param pooled Only used when \code{kern = NULL}. If \code{TRUE} (default), a
-#'   single noise variance is estimated and shared by every group (more
-#'   residual degrees of freedom, assumes homogeneous noise across groups). If
-#'   \code{FALSE}, each group gets its own independently-estimated variance
-#'   (heteroscedastic); groups then never share a \code{kernel_key}, so
-#'   metrics with \code{requires_shared_kernel() == TRUE} (e.g.
-#'   \code{\link{ovl_metric}}) cannot compare them. Ignored when \code{kern} is
-#'   supplied directly.
-#' @param df_warn Only used when \code{kern = NULL}. A \code{warning()} is
-#'   issued whenever the residual degrees of freedom backing a closed-form
-#'   variance estimate fall below this (the estimate runs but is noisy); an
-#'   \code{error()} is always raised at 0 or fewer degrees of freedom
-#'   (the estimate is undefined). Defaults to \code{8} (see
-#'   \code{dev/optim_exploration/14_group_and_id_demean/README.md}, point 3:
-#'   empirically, the fitted variance's coefficient of variation drops below
-#'   0.5 around 8 residual degrees of freedom).
-#' @param mu_0 Prior mean parameter.
-#' @param lambda_0 Prior precision parameter.
-#' @param obs_noise Fixed, known observation-noise variance to add back into
-#'   the posterior covariance (see `get_sigmak()`'s `@details`). Needed
-#'   whenever `kern`'s hyperparameters were fit with `fit_kernel(..., prior_cov
-#'   = )` treating that same value as a separate additive nugget rather than
-#'   composing it into `kern` itself (e.g. via a `NoiseKernel()` term) --
-#'   otherwise the reported credible interval only reflects uncertainty about
-#'   whatever correlated structure the kernel captures BEYOND that fixed
-#'   noise floor, which collapses toward zero whenever there is little such
-#'   structure to find (the exact mechanism behind BayesOmics's severe
-#'   under-coverage on ProteoBayes's own univariate/multivariate paper
-#'   scenarios, `dev/benchmark_server/E11_proteobayes_paper_replay_server.R`).
-#'   Defaults to 0 (previous behavior: `kern`'s own HPs assumed to already
-#'   capture the full marginal variance).
-#' @return A list with two elements:
-#'   \describe{
-#'     \item{\code{kernels}}{A named list of kernel/correlation matrices, one per
-#'       distinct set of Input positions found across groups. Each matrix has
-#'       \code{dimnames} set to a string key per position (see
-#'       \code{row_input_key()}), and is shared by reference across every group
-#'       with that same set of positions (no duplication).}
-#'     \item{\code{groups}}{A named list (one entry per group) with: \code{muk},
-#'       a named vector of posterior means keyed by ID; \code{id_to_input}, an
-#'       n_ids x D matrix (\code{rownames = ID}) giving that group's ID -> Input
-#'       position mapping; \code{kernel_key}, which entry of \code{kernels} to
-#'       use; \code{scale}, the divisor (\code{n_obs + lambda_0}) applied to
-#'       that kernel matrix to get the posterior covariance; and
-#'       \code{obs_noise} (this call's value, reused by `get_sigmak()`). The
-#'       (internal) \code{get_sigmak()} helper reconstructs the actual
-#'       (ID-aligned) posterior covariance matrix for a group.}
-#'   }
+#' @param data A data frame, see Details.
+#' @param kern A kernel object (from the keRnel package) used to compute pairwise
+#'   covariances, or a named list of kernel objects (one per group) to give each group its
+#'   own kernel; metrics that require a shared kernel cannot then compare the groups.
+#'   Defaults to \code{NULL}: a diagonal kernel fitted in closed form (see Details).
+#'   Noise is part of the kernel (e.g. \code{+ keRnel::white_noise_kernel()}).
+#' @param mu_0 Prior mean: \code{NULL} (default, the mean of all \code{Output} values), one
+#'   number, or one number per position.
+#' @param lambda_0 Prior weight, a positive number (default 1).
+#' @param pooled Only used when \code{kern = NULL}. If \code{TRUE} (default), one noise
+#'   variance is shared by every group; if \code{FALSE}, each group gets its own, and the
+#'   groups then never share a kernel.
+#' @param df_warn Only used when \code{kern = NULL}. A warning is issued below this many
+#'   replicates (residual degrees of freedom when \code{reml = TRUE}). Default 8.
+#' @param reml Only used when \code{kern = NULL}. \code{FALSE} (default): likelihood of the
+#'   paper; \code{TRUE}: REML.
+#' @param incomplete \code{"error"} (default) stops when a replicate lacks some positions of
+#'   its group; \code{"drop"} removes those replicates.
+#' @return A list of class \code{bayesomics_posterior} with \code{kernels} (kernel matrices
+#'   named by position, shared by reference between groups with the same positions),
+#'   \code{groups} (per group: \code{muk}, the posterior mean named by position;
+#'   \code{kernel_key}; \code{scale}, the divisor \eqn{N + \lambda_0} applied to the kernel
+#'   matrix to get the posterior covariance; \code{n_obs}), \code{positions} (table of the
+#'   positions with a readable \code{label}), \code{prior} (\code{mu_0}, \code{lambda_0}) and
+#'   \code{kernel}. The internal \code{get_sigmak()} rebuilds the covariance of a group.
 #' @export
 #'
 #' @examples
-#' data <- simu_db(nb_id = 8, nb_group = 2, nb_sample = 5)
+#' data <- simu_db(nb_position = 8, nb_group = 2, nb_sample = 5)
 #' kern <- keRnel::variance_kernel(variance = 1) * keRnel::se_kernel(length_scale = 1)
 #' posterior <- posterior_mean(data, kern)
 #' posterior$groups[["1"]]$muk
 #'
-#' # Univariate mode (single CpG/feature): no 'ID'/'Input' columns, no kernel
-#' # object needed -- a warning is issued and the noise variance is estimated
-#' # in closed form (pooled across every group by default):
+#' # Univariate mode (a single position): no input column, no kernel needed --
+#' # a warning is issued and the noise variance is estimated in closed form:
 #' cpg <- data.frame(
 #'   Group  = rep(c("A", "B"), each = 5),
 #'   Sample = rep(1:5, 2),
 #'   Output = c(rnorm(5, 0, 1), rnorm(5, 3, 1))
 #' )
 #' uni_posterior <- posterior_mean(cpg)
-posterior_mean <- function(data, kern = NULL, mu_0 = 1, lambda_0 = 1, obs_noise = 0,
-                            pooled = TRUE, df_warn = 8) {
-  # FIXME: mu_0 defaults to 1, which is unusual for a Gaussian prior mean
-  # (0 would be the conventional uninformative default). Verify this is
-  # intentional (e.g. tied to a specific use case) and document the
-  # rationale in @details, or change the default to 0.
-  # === Initial checks ===
-  if (!all(c("Group", "Output") %in% names(data))) {
-    stop(paste0(
-      "The following columns are missing: ",
-      paste(setdiff(c("Group", "Output"), names(data)), collapse = ", ")
-    ))
-  }
+posterior_mean <- function(data, kern = NULL, mu_0 = NULL, lambda_0 = 1, pooled = TRUE,
+                           df_warn = 8, reml = FALSE, incomplete = c("error", "drop")) {
+  incomplete <- match.arg(incomplete)
+  prep <- prepare_data(data, incomplete = incomplete)
+  posterior_mean_core(prep, kern = kern, mu_0 = mu_0, lambda_0 = lambda_0, pooled = pooled,
+                      df_warn = df_warn, reml = reml)
+}
 
-  # === Univariate mode: no 'ID'/'Input' -> one feature per group ===
-  # Shared with fit_kernel()'s kern = NULL branch (inject_univariate_dummy_cols(),
-  # see R/optim_kernel.R) so both switch into univariate mode under the exact
-  # same condition, with the exact same warning/error text.
-  data <- inject_univariate_dummy_cols(data, "posterior_mean")
-
-  data <- normalize_input_cols(data)
-  if (!is.numeric(data$Input) || !is.numeric(data$Output) || !is.numeric(mu_0)) {
-    stop("The 'Input' and 'Output' columns must be numeric, and mu_0 must be numeric.")
-  }
-  if (any(!is.finite(data$Input)) || any(!is.finite(data$Output))) {
-    stop("'Input' and 'Output' columns must not contain NaN, Inf, or NA values.")
-  }
-  if (lambda_0 <= 0 || !is.numeric(lambda_0)) {
-    stop("lambda_0 must be numeric and strictly positive.")
-  }
-  if (any(is.na(data$Group)) || any(is.na(data$ID))) {
-    stop("The 'Group' and 'ID' columns must not contain NA values.")
-  }
-  # A named list of kernel objects (one per group, e.g. from
-  # fit_kernel(..., group_col = "Group", pooled = FALSE)) is accepted here
-  # too, in addition to a single shared kernel object -- mirroring the shape
-  # resolve_closed_form_kernel(pooled = FALSE) already produces internally
-  # for the kern = NULL path. kern_is_shared below then dispatches per group.
-  kern_is_list <- is.list(kern) && !inherits(kern, "kernel") && length(kern) > 0 &&
-    all(vapply(kern, inherits, logical(1), "kernel"))
-  if (!is.null(kern) && !inherits(kern, "kernel") && !kern_is_list) {
-    stop("The 'kern' argument must be a valid kernel object from the keRnel package, ",
-         "or a named list of kernel objects (one per group).")
-  }
-  if (kern_is_list) {
-    missing_groups <- setdiff(unique(as.character(data$Group)), names(kern))
-    if (length(missing_groups) > 0) {
-      stop("'kern' is a named list but is missing an entry for group(s): ",
-           paste(missing_groups, collapse = ", "))
-    }
-  }
-
-  # === Convert Group to character if necessary ===
-  if (!is.character(data$Group)) {
-    data$Group <- as.character(data$Group)
-  }
-
-  # === Closed-form kernel when none is supplied ===
-  # Must run after the Group -> character conversion above so the per-group
-  # kernel list resolve_closed_form_kernel() returns (pooled = FALSE) is keyed
-  # by the exact same group labels group_data$group is built from below.
-  if (is.null(kern)) {
-    kern <- resolve_closed_form_kernel(data, pooled = pooled, df_warn = df_warn)
-  }
-
-  # === Check for empty groups ===
-  group_info <- data %>%
-    dplyr::group_by(.data$Group) %>%
-    dplyr::summarise(
-      n_id = dplyr::n_distinct(.data$ID),
-      n_unique_inputs = dplyr::n_distinct(.data$Input),
-      .groups = "drop"
-    )
-
-  empty_mask <- group_info$n_id == 0 | group_info$n_unique_inputs == 0
-  if (any(empty_mask)) {
-    empty_groups <- group_info$Group[empty_mask]
-    stop(paste0("Empty groups: ", paste(empty_groups, collapse = ", ")))
-  }
-
-  # === Calculate df_mu ===
-  # Output is repeated identically across the D rows (one per Input_ID) of a
-  # single observation, so both the raw sum and the raw row count are
-  # inflated D-fold; dividing by n_distinct(Input_ID) recovers the true
-  # per-observation sum/count. D = 1 (legacy scalar Input, or already-1-row
-  # Input_ID) makes this division a no-op, so the D = 1 case is numerically
-  # identical to before this generalization.
-  #
-  # This n_dim division cannot, by itself, distinguish clean data from every
-  # row being uniformly duplicated (e.g. 2x): n_distinct(Input_ID) and n()
-  # both double, so their ratio (and the later "is lengths near-integer?"
-  # check below) is unchanged either way -- a duplicated dataset silently
-  # returns a wrong muk with no error (found by dev/multi_agent_audit,
-  # reproduced: muk = 12 instead of 10 under a uniform 2x row duplication).
-  # When a 'Sample' column identifies individual replicates, guard against
-  # this directly: within a single (Group, ID, Sample) replicate, each
-  # Input_ID must appear exactly once (n_distinct(Input_ID) == n()) -- a
-  # uniform duplication violates this even though the (Group, ID)-level
-  # ratio stays a clean integer. No 'Sample' column means there is no way to
-  # identify which rows form one replicate, so this check is skipped (same
-  # convention as sum_logGaussian()'s is_replicated detection elsewhere).
-  if ("Sample" %in% names(data)) {
-    replicate_check <- data %>%
-      dplyr::group_by(.data$Group, .data$ID, .data$Sample) %>%
-      dplyr::summarise(
-        n_rows            = dplyr::n(),
-        n_distinct_input  = dplyr::n_distinct(.data$Input_ID),
-        .groups = "drop"
-      )
-    if (any(replicate_check$n_rows != replicate_check$n_distinct_input)) {
-      stop(paste0(
-        "Duplicated (or missing) Input_ID row(s) within at least one ",
-        "(Group, ID, Sample) replicate: each replicate must have exactly ",
-        "one row per Input_ID dimension, with no repeats."
-      ))
-    }
-  }
-  df_mu <- data %>%
-    dplyr::group_by(.data$Group, .data$ID) %>%
-    dplyr::summarise(
-      n_dim = dplyr::n_distinct(.data$Input_ID),
-      sum_outputs = sum(.data$Output, na.rm = TRUE) / n_dim,
-      lengths = dplyr::n() / n_dim,
-      .groups = "drop"
-    )
-  if (any(abs(df_mu$lengths - round(df_mu$lengths)) > 1e-8)) {
-    stop(paste0(
-      "Inconsistent number of Input_ID rows across replicate observations ",
-      "within at least one (Group, ID): each replicate must have exactly one ",
-      "row per Input_ID dimension."
-    ))
-  }
-  df_mu$lengths <- round(df_mu$lengths)
-  df_mu$muk_vector <- (lambda_0 * mu_0 + df_mu$sum_outputs) / (df_mu$lengths + lambda_0)
-
-  # === Per-(Group, ID) Input position, deduped across replicate rows (Input
-  # is unique per ID within a group, checked below) so muk and the kernel
-  # matrix can be re-aligned by ID rather than by position. Deduplicating
-  # first means input_matrix_by_id() only sees each (ID, Input_ID) pair once
-  # -- a genuine contradiction (the same ID/Input_ID recorded with two
-  # different Input values) still surfaces as its "duplicated Input_ID" error.
-  id_input <- dplyr::distinct(data, .data$Group, .data$ID, .data$Input_ID, .data$Input)
-  id_input_by_group <- split(id_input, id_input$Group)
-
-  # === Pre-compute subsets for group_data ===
-  df_mu_by_group <- split(df_mu, df_mu$Group)
-
-  # === Build group_data ===
-  groups <- unique(data$Group)
-  group_data <- dplyr::tibble(
-    group = groups,
-    muk = purrr::map(groups, function(g) {
-      subset <- df_mu_by_group[[g]]
-      stats::setNames(subset$muk_vector, subset$ID)
-    }),
-    # n_ids x D matrix, rownames = ID (D = 1 for the legacy scalar-Input
-    # case). input_matrix_by_id() itself errors clearly on a duplicated or
-    # ragged Input_ID design within this group.
-    id_to_input = purrr::map(groups, function(g) {
-      input_matrix_by_id(id_input_by_group[[g]], key_cols = "ID")$matrix
-    }),
-    n_ids = purrr::map_int(groups, function(g) nrow(df_mu_by_group[[g]])),
-    # n_obs = observations per ID (= nb_sample); same N used in muk numerator.
-    # All IDs within a group must share this count: the group-level posterior
-    # scale (n_obs + lambda_0) is a single divisor applied to every ID, so a
-    # silently-averaged n_obs would bias the covariance for groups with
-    # unequal per-ID observation counts.
-    n_obs = purrr::map_int(groups, function(g) {
-      lens <- df_mu_by_group[[g]]$lengths
-      if (length(unique(lens)) > 1) {
-        stop(paste0(
-          "Group '", g, "' has IDs with different numbers of observations (",
-          paste(sort(unique(lens)), collapse = ", "), "); posterior_mean() ",
-          "requires every ID within a group to have the same number of observations."
-        ))
-      }
-      as.integer(lens[1])
-    })
-  )
-
-  # === Check muk / sigmak dimension consistency: each ID must map to a
-  # DISTINCT Input position within its group (no two IDs sharing the same
-  # D-dimensional coordinates) ===
-  muk_lengths <- vapply(group_data$muk, length, integer(1))
-  distinct_positions <- vapply(group_data$id_to_input, function(m) {
-    length(unique(row_input_key(m)))
-  }, integer(1))
-  mismatch <- which(muk_lengths != distinct_positions)
-  if (length(mismatch) > 0) {
-    bad <- group_data$group[mismatch]
-    stop(paste0(
-      "In group(s) [", paste(bad, collapse = ", "), "]: ",
-      "number of unique IDs (", paste(muk_lengths[mismatch], collapse = ", "), ") ",
-      "does not match number of unique Input positions (",
-      paste(distinct_positions[mismatch], collapse = ", "), "). ",
-      "Each ID must map to a distinct Input position within its group."
-    ))
-  }
-
-  # === Compute kernel matrices ===
-  # Kernel matrices are cached by their (sorted) set of Input positions: two
-  # groups with the same set of positions share the exact same matrix object
-  # (no duplication), regardless of which IDs use those positions in each
-  # group. The matrix's dimnames are the positions themselves (via
-  # row_input_key(), not IDs), so it can be safely re-indexed by ID per group
-  # via get_sigmak() without ever mixing up which row/col belongs to which ID.
-  cache <- new.env(hash = TRUE, parent = emptyenv())
-  # `kern` is either a single kernel object shared by every group (the normal
-  # case: user-supplied, or the closed-form fit when pooled = TRUE), or a
-  # named list of per-group kernel objects (closed-form fit, pooled = FALSE,
-  # from resolve_closed_form_kernel() in R/optim_kernel.R) -- resolved once
-  # here rather than per iteration below.
-  kern_is_shared <- inherits(kern, "kernel")
-
-  groups_list <- lapply(seq_len(nrow(group_data)), function(i) {
-    id_to_input <- group_data$id_to_input[[i]]
-    row_keys    <- row_input_key(id_to_input)
-    ord         <- order(row_keys)
-    keep        <- !duplicated(row_keys[ord])
-    unique_rows <- id_to_input[ord[keep], , drop = FALSE]
-    unique_keys <- row_keys[ord[keep]]
-
-    group_name <- group_data$group[i]
-    kern_i     <- if (kern_is_shared) kern else kern[[group_name]]
-
-    # A canonical, deterministic cache key built from the exact same strings
-    # used for the matrix's own dimnames just below -- unlike the previous
-    # toString(sort(vec)) key, the two can never disagree. Hashed (not used
-    # raw) because assign()/exists() use this as an R *symbol* name, which
-    # has a hard 10,000-byte limit enforced by R itself -- the raw
-    # collapsed-keys string blows past that well before nb_id reaches a few
-    # thousand (found running E14_scale_server.R at nb_id=2000: "variable
-    # names are limited to 10000 bytes"). rlang::hash() (already a
-    # dependency) gives a fixed-length 32-char digest regardless of input
-    # size, deterministic within a session -- exactly what this
-    # single-call-local cache needs (no cross-session persistence implied
-    # or required, see this function's own cache-scope documentation).
-    # When kern varies per group (pooled = FALSE), the same Input positions
-    # must NOT be shared across groups' cached matrices -- they come from
-    # different fitted variances -- so the group name is folded into the key,
-    # guaranteeing every group gets its own cache entry (and therefore its own
-    # kernel_key, which is exactly what requires_shared_kernel() metrics like
-    # ovl_metric() need to correctly refuse to compare them, see
-    # compute_group_diff()).
-    cache_key <- if (kern_is_shared) {
-      paste(unique_keys, collapse = ";;")
-    } else {
-      paste0(group_name, "", paste(unique_keys, collapse = ";;"))
-    }
-    vec_hash <- rlang::hash(cache_key)
-
-    if (!exists(vec_hash, envir = cache, inherits = FALSE)) {
-      kern_mat <- keRnel::evaluate(kern_i, unique_rows, unique_rows)
-      dimnames(kern_mat) <- list(unique_keys, unique_keys)
-      assign(vec_hash, kern_mat, envir = cache)
-    }
-    list(
-      muk         = group_data$muk[[i]],
-      id_to_input = id_to_input,
-      kernel_key  = vec_hash,
-      scale       = group_data$n_obs[i] + lambda_0,
-      obs_noise   = obs_noise
-    )
-  })
-  names(groups_list) <- group_data$group
-
-  structure(
-    list(kernels = as.list(cache), groups = groups_list),
-    class = "bayesomics_posterior"
-  )
+#' @noRd
+#'
+#' @details Short position labels for display only (inputs rounded to `digits`
+#'   significant digits, with the user's column names); the exact values stay in
+#'   `positions` and in `.id`.
+display_labels <- function(positions, columns, digits = 4) {
+  inputs <- setdiff(names(positions), c(".id", "label"))
+  if (!length(inputs)) return(stats::setNames(rep("constant", nrow(positions)), positions$.id))
+  parts <- lapply(inputs, function(i) paste0(columns[[i]], "=", signif(positions[[i]], digits)))
+  stats::setNames(do.call(paste, c(parts, sep = ", ")), positions$.id)
 }
 
 #' Print a BayesOmics Posterior Object
 #'
 #' @description
-#' Pretty-prints the result of \code{\link{posterior_mean}}: for each
-#' group, the posterior mean vector (\code{muk}) and the reconstructed
-#' (ID-aligned) posterior covariance matrix, obtained via the internal
-#' \code{get_sigmak()} helper.
+#' Pretty-prints the result of \code{\link{posterior_mean}}: for each group, the posterior
+#' mean and the posterior covariance, both truncated to the first \code{max_positions}
+#' positions.
 #'
 #' @param x A list returned by \code{\link{posterior_mean}}.
-#' @param digits Number of significant digits used when rounding the
-#'   displayed mean vector and covariance matrix. Defaults to \code{3}.
+#' @param digits Number of significant digits used when rounding. Defaults to \code{3}.
+#' @param max_positions Number of positions shown (mean and covariance). Defaults to \code{10}.
 #' @param ... Unused, included for S3 consistency.
 #'
 #' @return \code{x}, invisibly.
 #' @export
-print.bayesomics_posterior <- function(x, digits = 3, ...) {
-  cat(sprintf(
-    "<BayesOmics posterior> %d group(s), %d cached kernel matrix/matrices\n",
-    length(x$groups), length(x$kernels)
-  ))
+print.bayesomics_posterior <- function(x, digits = 3, max_positions = 10, ...) {
+  what <- paste(c(if (!is.null(x$feature)) paste0("Feature ", x$feature),
+                  if (!is.null(x$block)) paste0("Block ", x$block)), collapse = ", ")
+  cat(sprintf("<BayesOmics posterior>%s %d group(s), %d position(s), %d kernel matrix/matrices\n",
+              if (nzchar(what)) paste0(" ", what, ":") else "", length(x$groups),
+              nrow(x$positions), length(x$kernels)))
   for (g in names(x$groups)) {
-    entry <- x$groups[[g]]
-    sigmak <- get_sigmak(entry, x$kernels)
-    cat(sprintf("\n-- Group %s (%d IDs) --\n", g, length(entry$muk)))
+    entry  <- x$groups[[g]]
+    ids    <- names(entry$muk)
+    shown  <- utils::head(ids, max_positions)
+    labels <- display_labels(x$positions, x$columns, digits = 4)[match(shown, x$positions$.id)]
+    sigmak <- get_sigmak(entry, x$kernels)[shown, shown, drop = FALSE]
+    dimnames(sigmak) <- list(labels, labels)
+    cat(sprintf("\n-- Group %s (%d position(s), %d replicate(s)) --\n", g, length(ids), entry$n_obs))
     cat("Posterior mean:\n")
-    print(round(entry$muk, digits))
+    print(round(stats::setNames(entry$muk[shown], labels), digits))
     cat("Posterior covariance:\n")
     print(round(sigmak, digits))
+    if (length(ids) > length(shown)) {
+      cat(sprintf("... %d more position(s) not shown\n", length(ids) - length(shown)))
+    }
   }
   invisible(x)
 }
@@ -488,8 +251,8 @@ sample_posterior <- function(results, n) {
 
   for (group in names(results$groups)) {
     g <- results$groups[[group]]
-    if (!all(c("muk", "id_to_input", "kernel_key", "scale") %in% names(g))) {
-      stop(paste("Group", group, "is missing required elements (muk, id_to_input, kernel_key, scale)."))
+    if (!all(c("muk", "kernel_key", "scale") %in% names(g))) {
+      stop(paste("Group", group, "is missing required elements (muk, kernel_key, scale)."))
     }
   }
 

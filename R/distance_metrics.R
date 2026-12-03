@@ -550,11 +550,11 @@ compute_group_diff <- function(results, metric, max_groups_warn = 50, max_dim_wa
   group_names <- names(groups)
   num_groups  <- length(group_names)
 
-  required_group_fields <- c("muk", "id_to_input", "kernel_key", "scale")
+  required_group_fields <- c("muk", "kernel_key", "scale")
   missing_fields <- vapply(groups, function(g) !all(required_group_fields %in% names(g)), logical(1))
   if (any(missing_fields)) {
     stop(paste0(
-      "Each group in results$groups must contain 'muk', 'id_to_input', 'kernel_key' and 'scale'; ",
+      "Each group in results$groups must contain 'muk', 'kernel_key' and 'scale'; ",
       "missing in group(s): ", paste(group_names[missing_fields], collapse = ", "), "."
     ))
   }
