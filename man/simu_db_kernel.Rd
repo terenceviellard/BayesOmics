@@ -5,10 +5,11 @@
 \title{Generate a Synthetic Dataset with Kernel-Structured Covariance}
 \usage{
 simu_db_kernel(
-  nb_id = 5,
+  nb_feature = 1,
+  nb_position = 5,
+  nb_input = 1,
   nb_group = 2,
   nb_sample = 5,
-  nb_dim = 1,
   range_output = c(0, 50),
   range_input = c(0, 50),
   diff_group = 3,
@@ -24,7 +25,14 @@ simu_db_kernel(
 )
 }
 \arguments{
-\item{nb_id}{An integer, indicating the number of features (ids) in the data.}
+\item{nb_feature}{An integer, the number of features (independent analyses, same positions).}
+
+\item{nb_position}{An integer, the number of positions at which each feature is observed.}
+
+\item{nb_input}{An integer, the number of input columns (at least 1 here: a kernel needs
+an input). \code{1} gives a column \code{Input}, more give \code{Input_1}, \code{Input_2}, ....
+The kernel is evaluated on the \code{nb_position x nb_input} matrix of positions (isotropic
+by default, unless \code{kernel} is an \code{ard_kernel()} or similar).}
 
 \item{nb_group}{An integer, indicating the number of groups/conditions.}
 
@@ -33,21 +41,12 @@ all groups receive the same number of replicates. When a vector, element \code{g
 sets the number of replicates for group \code{g} independently, enabling unbalanced
 designs.}
 
-\item{nb_dim}{An integer, indicating the number of Input dimensions per id.
-Defaults to \code{1} (a single scalar Input per id, emitted with
-\code{Input_ID = 1}). For \code{nb_dim > 1}, the kernel is evaluated
-directly on the \code{nb_id x nb_dim} matrix of positions (isotropic by
-default: a single shared \code{length_scale} across every dimension,
-unless \code{kernel} itself is an \code{ard_kernel()} or similar).
-\code{range_input} is applied independently to every dimension (each
-dimension's column of positions is drawn independently, not as
-globally-distinct D-dimensional tuples).}
-
 \item{range_output}{A 2-element vector; its midpoint is used as the default baseline
 mean (\code{mu_0}) when \code{mu_0} is not supplied.}
 
-\item{range_input}{A 2-element vector, indicating the range from which Input values
-are drawn for each feature and each dimension. Ignored for the integer dimension when \code{integer_input = TRUE}.}
+\item{range_input}{Range from which the input values are drawn: a vector of length 2 applied
+to every input, or a list with one such vector per input. Each input is drawn
+independently. Ignored for the integer dimension when \code{integer_input = TRUE}.}
 
 \item{diff_group}{A numeric scalar or a vector of length \code{nb_group}. When a
 scalar, group \code{g} receives a shift of \code{diff_group * (g - 1)} (linear
@@ -65,7 +64,7 @@ added on top of the kernel-induced covariance.}
 \eqn{\mathcal{N}(\mu_0, \Sigma_\theta/\lambda_0)} instead of a deterministic constant
 baseline. Defaults to \code{FALSE}.}
 
-\item{mu_0}{Baseline mean shared by every id (deterministic case) or prior mean
+\item{mu_0}{Baseline mean shared by every position (deterministic case) or prior mean
 (\code{mu_random = TRUE}); defaults to the midpoint of \code{range_output}.}
 
 \item{lambda_0}{Prior precision scaling (only used when \code{mu_random = TRUE});
@@ -78,41 +77,38 @@ for numerical stability. Defaults to \code{1e-6}.}
 custom labels for the \code{Group} column. Defaults to \code{NULL}, which uses
 \code{"1"}, \code{"2"}, \ldots, \code{"nb_group"}.}
 
-\item{integer_input}{Logical. If \code{TRUE}, Input values are distinct integers drawn
+\item{integer_input}{Logical. If \code{TRUE}, input values are distinct integers drawn
 from \code{[ceiling(range_input[1]), floor(range_input[2])]}. If \code{FALSE}
-(default), Input values are continuous uniform draws. See also \code{input_grid}.}
+(default), input values are continuous uniform draws. See also \code{input_grid}.}
 
 \item{input_grid}{Logical. Only used when \code{integer_input = TRUE}. If \code{FALSE}
 (default), integers are sampled uniformly without replacement (random positions). If
-\code{TRUE}, integers are placed on a regular grid of \code{nb_id} evenly spaced
-positions across the integer range (deterministic layout).}
+\code{TRUE}, integers are placed on a regular grid of \code{nb_position} evenly spaced
+values across the integer range (deterministic layout).}
 }
 \value{
-A data frame of synthetic data with columns \code{ID}, \code{Group},
-\code{Sample}, \code{Input_ID}, \code{Input}, \code{Output}. Two attributes are attached:
+A data frame with columns \code{Feature}, \code{Group}, \code{Sample}, the input
+column(s) and \code{Output}. Two attributes are attached, both data frames:
 \describe{
-\item{\code{mu_true}}{Named list, one entry per group, each a named vector of true
-per-feature means.}
-\item{\code{base_input}}{An \code{nb_id x nb_dim} numeric matrix (\code{rownames = ID})
-giving the Input position(s) assigned to each feature.}
+\item{\code{mu_true}}{One row per (Feature, Group, position): columns \code{Feature},
+\code{Group}, the input column(s) and \code{mu} (the true mean).}
+\item{\code{base_input}}{The positions: one row per position, one column per input.}
 }
 }
 \description{
 Simulate a complete training dataset, similar to \code{simu_db()}, but consistent
 with the generative model underlying \code{\link{posterior_mean}}: for each
-group, the vector of Output values across the \code{nb_id} ids (indexed by their
-Input position) is drawn jointly from a multivariate normal distribution whose
-covariance is given by the kernel applied pairwise to the (shared, per-id) Input
-values, plus independent measurement noise. Each replicate is an independent draw
+feature and group, the vector of Output values across the \code{nb_position}
+positions is drawn jointly from a multivariate normal distribution whose
+covariance is given by the kernel applied pairwise to the (shared) positions,
+plus independent measurement noise. Each replicate is an independent draw
 of that same distribution:
 \deqn{y_n \mid \mu_g \sim \mathcal{N}(\mu_g,\ \Sigma_\theta + \sigma^2 I), \quad n = 1,\dots,N_g}
-where \eqn{\Sigma_\theta} is the kernel matrix over the (shared) Input values and
-\eqn{\sigma^2} is \code{var_sample}. This makes \eqn{\Sigma_\theta} -- not just the
-Input values -- shared across every group, exactly as assumed by
-\code{\link{posterior_mean}} and required by \code{\link{calculate_group_overlaps}}.
+where \eqn{\Sigma_\theta} is the kernel matrix over the positions and
+\eqn{\sigma^2} is \code{var_sample}. \eqn{\Sigma_\theta} is shared across every group.
 
 By default (\code{mu_random = FALSE}) the per-group mean \eqn{\mu_g} is a
-deterministic per-id baseline shifted by the corresponding element of \code{diff_group}.
+constant baseline shifted by the corresponding element of \code{diff_group}.
 Setting \code{mu_random = TRUE} instead draws \eqn{\mu_g} from the conjugate prior,
 \eqn{\mu_g \sim \mathcal{N}(\mu_0,\ \Sigma_\theta/\lambda_0)} (plus the group shift)
 -- useful for validating the posterior's frequentist coverage against the true \eqn{\mu_g}.
@@ -135,9 +131,9 @@ data <- simu_db_kernel(nb_group = 4, diff_group = c(0, 5, 5, 10))
 data <- simu_db_kernel(nb_group = 2, group_labels = c("Control", "Treatment"))
 
 # Integer inputs on a regular grid:
-data <- simu_db_kernel(nb_id = 10, integer_input = TRUE, input_grid = TRUE,
+data <- simu_db_kernel(nb_position = 10, integer_input = TRUE, input_grid = TRUE,
                        range_input = c(0, 100))
 
-# Multi-dimensional Input (D = 2), isotropic kernel:
-data <- simu_db_kernel(nb_dim = 2)
+# Two inputs, one range each, isotropic kernel:
+data <- simu_db_kernel(nb_input = 2, range_input = list(c(0, 10), c(0, 100)))
 }

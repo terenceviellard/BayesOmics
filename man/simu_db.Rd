@@ -5,10 +5,11 @@
 \title{Generate a Synthetic Dataset for BayesOmics}
 \usage{
 simu_db(
-  nb_id = NULL,
+  nb_feature = 1,
+  nb_position = NULL,
+  nb_input = NULL,
   nb_group = 2,
   nb_sample = 5,
-  nb_dim = 1,
   range_output = c(0, 50),
   range_input = c(0, 50),
   diff_group = 3,
@@ -17,46 +18,53 @@ simu_db(
 )
 }
 \arguments{
-\item{nb_id}{An integer, indicating the number of id in the data. Ignored when
-\code{univariate = TRUE} (forced to \code{1}); leave at its default (\code{NULL}, resolved to
-\code{5} outside univariate mode and \code{1} inside it) unless overriding the multi-feature count.}
+\item{nb_feature}{An integer, the number of features (independent analyses). All
+features share the same positions.}
+
+\item{nb_position}{An integer, the number of positions (distinct input values) at which
+each feature is observed. Leave at its default (\code{NULL}, resolved to \code{5}, or \code{1} in
+univariate mode).}
+
+\item{nb_input}{An integer, the number of input columns (\code{0} = no input, univariate mode).
+Defaults to \code{NULL}, resolved to \code{1} (a single column \code{Input}) or \code{0} in univariate mode.
+With \code{nb_input > 1} the columns are \code{Input_1}, \code{Input_2}, ...}
 
 \item{nb_group}{An integer, indicating the number of groups/conditions.}
 
-\item{nb_sample}{An integer, indicating the number of samples in the data for each id (i.e., the repetitions of the same experiment).}
+\item{nb_sample}{An integer, indicating the number of samples (replicates) per group.}
 
-\item{nb_dim}{An integer, indicating the number of Input dimensions per id. Defaults to \code{1} (a single scalar Input per id, emitted with \code{Input_ID = 1}); \code{nb_dim > 1} emits one row per (Group, ID, Sample, Input_ID), \code{Output} repeated identically across the \code{nb_dim} rows of one observation. Must stay \code{1} when \code{univariate = TRUE} (there is no Input axis to place in higher dimensions).}
+\item{range_output}{A 2-sized vector, indicating the range of values for output from which to
+pick a mean value for each (feature, position).}
 
-\item{range_output}{A 2-sized vector, indicating the range of values for output from which to pick a mean value for each id}
-
-\item{range_input}{A 2-sized vector, indicating the range of values for input from which to pick a mean value for each id (applied independently to every Input dimension). Ignored when \code{univariate = TRUE}.}
+\item{range_input}{Range from which the input values are drawn: a vector of length 2 applied
+to every input, or a list with one such vector per input. Ignored in univariate mode.}
 
 \item{diff_group}{A number, indicating the mean difference between consecutive groups.}
 
-\item{var_sample}{A number, indicating the noise variance for each new sample of a id}
+\item{var_sample}{A number, the \strong{variance} of the noise of each new sample (the standard
+deviation used is its square root, consistently with \code{\link[=simu_db_kernel]{simu_db_kernel()}}).}
 
-\item{univariate}{Logical. If \code{TRUE}, simulate a single feature per group (no
-feature/covariate axis) and return only \code{ID}, \code{Group}, \code{Sample}, \code{Output} -- the
-format \code{posterior_mean()} requires for its univariate mode (see
-\verb{dev/70_documentation/drafts/02_univariate.Rmd}). Requires \code{nb_id = 1} (or left
-at its default) and \code{nb_dim = 1} (or left at its default); \code{range_input} is unused.
-Defaults to \code{FALSE}.}
+\item{univariate}{Logical. If \code{TRUE}, simulate a single position per feature and no input
+column (\code{nb_input = 0}, \code{nb_position = 1}) -- the format the univariate mode of
+\code{\link[=posterior_mean]{posterior_mean()}} expects. Defaults to \code{FALSE}.}
 }
 \value{
-A full dataset of synthetic data. With \code{univariate = FALSE} (default),
-columns \code{ID}, \code{Group}, \code{Sample}, \code{Input_ID}, \code{Input}, \code{Output}. With
-\code{univariate = TRUE}, columns \code{Group}, \code{Sample}, \code{Output} only (no \code{ID}/\code{Input})
--- ready to pass to \code{posterior_mean()} for its univariate mode.
+A data frame with columns \code{Feature}, \code{Group}, \code{Sample}, the input column(s)
+(\code{Input}, or \code{Input_1}, \code{Input_2}, ...; none in univariate mode) and \code{Output}, one row
+per (feature, group, sample, position).
 }
 \description{
 Simulate a basic complete training dataset.
-Several flexible arguments allow adjustment of the number of id, groups, and samples in each experiment.
+Several flexible arguments allow adjustment of the number of features,
+positions, inputs, groups and samples in each experiment.
 The values of several parameters controlling the data generation process can be modified.
 }
 \examples{
 data <- simu_db()
 
-# Univariate mode: a single feature per group, ready for posterior_mean()'s
-# univariate mode (no ID/Input columns needed there):
+# Several features, two inputs:
+data2 <- simu_db(nb_feature = 3, nb_input = 2)
+
+# Univariate mode: a single position per feature, no input column:
 data_uni <- simu_db(univariate = TRUE)
 }
