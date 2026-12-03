@@ -58,13 +58,15 @@ One row per measurement, with these columns (names are not case-sensitive):
 - `Sample`: the replicate within a group (required);
 - `Output`: the measured value (required);
 - `Input` (or `Input_<name>` for several inputs, e.g. `Input_day`, `Input_pos`): the position of the measurement along the axis the kernel acts on. Omit it for a univariate analysis;
-- `Feature` (optional): the analysed unit, e.g. a protein. Each `Feature` is an independent analysis; the core functions work on one `Feature` at a time.
+- `Feature` (optional): the analysed unit, e.g. a protein. Each `Feature` is an independent analysis: `fit_kernel()`, `posterior_mean()` and the comparisons loop over the Features and return one result per Feature, with a `$log` of the Features that failed or were skipped;
+- `Block` (optional): a label splitting the positions of a Feature into independent chunks. Each block gets its own kernel, and the blocks are combined into one posterior (positions in different blocks are treated as independent).
 
 BayesOmics identifies positions internally (`.id`, built from the exact `Input` values), so there is no `ID` column to supply.
 
 ## Key assumptions
 
-- Groups measured at the **same positions** share one kernel matrix.
+- Each **Feature** is analysed on its own: a Feature that fails (e.g. a constant output) is recorded in the log and does not stop the others.
+- Positions in different **Blocks** are independent: choose blocks so that correlation between them is negligible.
 - Within a group, every position must have the **same number of
   replicates** (`Sample`); use `incomplete = "drop"` to discard incomplete
   replicates instead of stopping.
@@ -112,5 +114,7 @@ CRAN dependencies: `mvtnorm`, `ggplot2`, `dplyr`, `gridExtra`.
 |---|---|
 | [01 Basic pipeline](https://terenceviellard.github.io/BayesOmics/articles/01_basic_pipeline.html) | The complete two-group walkthrough  -  kernel choice, hyperparameter fitting, posterior computation, `group_diff()`. |
 | [05 More than two groups](https://terenceviellard.github.io/BayesOmics/articles/05_multi_group.html) | Reading a `group_diff()` matrix and `plot_multi_diff()` output for more than two groups (e.g. a dose-response design). |
-| [07 Unequal sample sizes](https://terenceviellard.github.io/BayesOmics/articles/07_unequal_sample_size.html) | How unbalanced designs affect posterior width and the OVL, and why the comparison remains valid with unequal sample sizes. |
+| [06 Interpreting scores](https://terenceviellard.github.io/BayesOmics/articles/06_interpret_scores.html) | Ranking many Features by their Wasserstein score, reading the distribution of scores and choosing a threshold. |
+| [07 Unequal sample sizes](https://terenceviellard.github.io/BayesOmics/articles/07_unequal_sample_size.html) | How unbalanced designs affect posterior width and the distance, and why the comparison remains valid with unequal sample sizes. |
+| [10 Several covariance structures](https://terenceviellard.github.io/BayesOmics/articles/10_block_diagonal.html) | One kernel per `Block` of positions, to mix smooth and rough regions in one analysis. |
 | [Troubleshooting](https://terenceviellard.github.io/BayesOmics/articles/troubleshooting.html) | Exact error messages you may encounter, what causes each of them, and the targeted fix. |
