@@ -4,11 +4,11 @@
 \alias{compute_group_diff_samples}
 \title{Compute a Pairwise Draw-Based Group-Difference Metric}
 \usage{
-compute_group_diff_samples(sample_distrib, metric)
+compute_group_diff_samples(draws, metric)
 }
 \arguments{
-\item{sample_distrib}{A data frame, typically from
-\code{\link{sample_posterior}}, with columns \code{ID}, \code{Group}, \code{Sample}.}
+\item{draws}{A data frame from \code{\link{sample_posterior}}, with columns
+\code{Group}, \code{Iter}, \code{Draw} and the input columns (if any).}
 
 \item{metric}{A \code{sample_metric} object, e.g. \code{\link{energy_metric}()},
 \code{\link{mmd_metric}()}, \code{\link{sliced_wasserstein_metric}()}.}
@@ -18,18 +18,18 @@ A square, symmetric matrix of metric values, one row/column per group, diagonal 
 }
 \description{
 The draw-based counterpart to \code{\link{compute_group_diff}}: for every
-pair of groups present in \code{sample_distrib}, aligns their posterior
-draws by shared ID (via the same melt-order invariant documented for
-\code{\link{compute_multi_diff}}) and evaluates \code{metric} via
-\code{\link{evaluate_sample_metric}}. All \code{sample_metric}s are
-symmetric, and the diagonal is fixed at \code{0} by convention (a group's
-distance to itself), rather than computed from finite-sample draws, which
-would be a slightly-biased nonzero estimate rather than exactly \code{0}.
+pair of groups present in \code{draws}, pairs their posterior draws by
+\code{Iter} and position (as in \code{\link{compute_multi_diff}}) and
+evaluates \code{metric} via \code{\link{evaluate_sample_metric}}. All
+\code{sample_metric}s are symmetric, and the diagonal is fixed at \code{0}
+by convention (a group's distance to itself), rather than computed from
+finite-sample draws, which would be a slightly-biased nonzero estimate
+rather than exactly \code{0}.
 }
 \examples{
-data <- simu_db(nb_id = 8, nb_group = 2, nb_sample = 5, diff_group = 5)
+data <- simu_db(nb_position = 8, nb_group = 2, nb_sample = 5, diff_group = 5)
 kern <- keRnel::variance_kernel(variance = 1) * keRnel::se_kernel(length_scale = 1)
 posterior <- posterior_mean(data, kern)
-samples <- sample_posterior(posterior, n = 300)
-compute_group_diff_samples(samples, energy_metric())
+draws <- sample_posterior(posterior, n = 300)
+compute_group_diff_samples(draws, energy_metric())
 }

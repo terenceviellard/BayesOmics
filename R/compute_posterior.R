@@ -219,66 +219,6 @@ print.bayesomics_posterior <- function(x, digits = 3, max_positions = 10, ...) {
   invisible(x)
 }
 
-#' @title Sample from a Normal multivariate distribution
-#'
-#' @description
-#' Sample n elements from the posterior distribution of each group, and
-#' reshape the result directly into the long-format data frame expected by
-#' \code{\link{plot_distrib}}.
-#'
-#' @importFrom mvtnorm rmvnorm
-#' @param results A list returned by \code{\link{posterior_mean}}, with
-#'   elements \code{kernels} and \code{groups}.
-#' @param n A number indicating the number of samples
-#'
-#' @return A data frame with columns \code{ID}, \code{Group}, and
-#'   \code{Sample} (one row per draw, per ID, per group).
-#' @export
-#'
-#' @examples
-#' data <- simu_db(nb_id = 8, nb_group = 2, nb_sample = 5)
-#' kern <- keRnel::variance_kernel(variance = 1) * keRnel::se_kernel(length_scale = 1)
-#' posterior <- posterior_mean(data, kern)
-#' samples <- sample_posterior(posterior, n = 100)
-#' head(samples)
-sample_posterior <- function(results, n) {
-  if (!is.list(results) || !all(c("kernels", "groups") %in% names(results)) || length(results$groups) == 0) {
-    stop("'results' must be the list returned by posterior_mean() (with 'kernels' and 'groups').")
-  }
-  if (!is.numeric(n) || n <= 0 || n != as.integer(n)) {
-    stop("'n' must be a positive integer.")
-  }
-
-  for (group in names(results$groups)) {
-    g <- results$groups[[group]]
-    if (!all(c("muk", "kernel_key", "scale") %in% names(g))) {
-      stop(paste("Group", group, "is missing required elements (muk, kernel_key, scale)."))
-    }
-  }
-
-  samples_list <- lapply(results$groups, function(g) {
-    sigmak <- get_sigmak(g, results$kernels)
-    mat <- mvtnorm::rmvnorm(n = n, mean = g$muk, sigma = sigmak)
-    colnames(mat) <- names(g$muk)
-    mat
-  })
-  names(samples_list) <- names(results$groups)
-
-  # Melt each group's (n_draws x n_ids) matrix to long format in one shot
-  # (rep()/as.vector() are O(n_draws * n_ids)) instead of rbind-ing one tiny
-  # data frame per ID, which is O(n_ids) rbind calls each re-copying an
-  # ever-growing data frame (O(n_ids^2) overall).
-  do.call(rbind, lapply(names(samples_list), function(g) {
-    mat <- samples_list[[g]]
-    data.frame(
-      ID     = rep(colnames(mat), each = n),
-      Group  = g,
-      Sample = as.vector(mat),
-      stringsAsFactors = FALSE
-    )
-  }))
-}
-
 ## ===========================================================================
 ## Block wrapper -- split one BayesOmics problem into several independent,
 ## smaller ones (one per block, or per (Group, block)), each solved by the

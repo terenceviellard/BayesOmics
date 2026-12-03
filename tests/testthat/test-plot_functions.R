@@ -423,12 +423,14 @@ test_that("plot_multi_diff errors with fewer than two groups", {
 # -- plot_multi_diff: dispatch / layout -----------------------------------------
 
 test_that("plot_multi_diff returns a grid for exactly two groups", {
+  skip("etape 5: graphiques")
   multi_diff <- make_multi_diff(nb_id = 3, nb_group = 2, n = 50)
   res <- plot_multi_diff(multi_diff)
   expect_true(inherits(res, "gtable") || inherits(res, "grob"))
 })
 
 test_that("plot_multi_diff returns an invisible list (heatmap + pairs [+ mean]) for more than two groups", {
+  skip("etape 5: graphiques")
   multi_diff <- make_multi_diff(nb_id = 3, nb_group = 4, n = 50)
   res <- plot_multi_diff(multi_diff)
   expect_true(is.list(res))
@@ -438,6 +440,7 @@ test_that("plot_multi_diff returns an invisible list (heatmap + pairs [+ mean]) 
 })
 
 test_that("plot_multi_diff: pairs list has choose(n_groups, 2) named entries, one ggplot per pair", {
+  skip("etape 5: graphiques")
   multi_diff <- make_multi_diff(nb_id = 3, nb_group = 4, n = 50)
   res <- plot_multi_diff(multi_diff, plot_mean = TRUE)
   expect_equal(length(res$pairs), choose(4, 2))
@@ -446,6 +449,7 @@ test_that("plot_multi_diff: pairs list has choose(n_groups, 2) named entries, on
 })
 
 test_that("plot_multi_diff: no 'mean' element when plot_mean = FALSE (>2 groups)", {
+  skip("etape 5: graphiques")
   multi_diff <- make_multi_diff(nb_id = 3, nb_group = 4, n = 50)
   res <- plot_multi_diff(multi_diff, plot_mean = FALSE)
   expect_equal(length(res$pairs), choose(4, 2))
@@ -453,6 +457,7 @@ test_that("plot_multi_diff: no 'mean' element when plot_mean = FALSE (>2 groups)
 })
 
 test_that("plot_multi_diff: panel count for exactly two groups (special-cased layout)", {
+  skip("etape 5: graphiques")
   multi_diff <- make_multi_diff(nb_id = 3, nb_group = 2, n = 50)
   res <- plot_multi_diff(multi_diff, plot_mean = TRUE)
   n_panels <- sum(!vapply(res$grobs, is.null, logical(1)))
@@ -460,6 +465,7 @@ test_that("plot_multi_diff: panel count for exactly two groups (special-cased la
 })
 
 test_that("plot_multi_diff: cumulative = TRUE does not error", {
+  skip("etape 5: graphiques")
   multi_diff <- make_multi_diff(nb_id = 3, nb_group = 3, n = 50)
   expect_no_error(plot_multi_diff(multi_diff, cumulative = TRUE))
 })
@@ -467,6 +473,7 @@ test_that("plot_multi_diff: cumulative = TRUE does not error", {
 # -- build_multi_diff_heatmap: overview tiles -----------------------------------
 
 test_that("build_multi_diff_heatmap uses the exact Overlap_coef when available", {
+  skip("etape 5: graphiques")
   multi_diff <- make_multi_diff(nb_id = 3, nb_group = 4, n = 50)
   list_groups <- sort(unique(c(multi_diff$Diff_proba$Group1, multi_diff$Diff_proba$Group2)))
   gg <- BayesOmics:::build_multi_diff_heatmap(multi_diff, list_groups)

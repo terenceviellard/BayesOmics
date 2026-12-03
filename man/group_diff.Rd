@@ -2,21 +2,15 @@
 % Please edit documentation in R/distance_metrics.R
 \name{group_diff}
 \alias{group_diff}
-\title{Compare Two Groups' Posteriors, with a Sensible Default Metric}
+\title{Compare the Groups of a Posterior, with a Sensible Default Metric}
 \usage{
-group_diff(results, metric = NULL, id_threshold = 6, ...)
+group_diff(results, metric = NULL, ...)
 }
 \arguments{
-\item{results}{A list, typically from \code{\link{posterior_mean}}; see
-\code{\link{compute_group_diff}}.}
+\item{results}{The object returned by \code{\link{posterior_mean}}.}
 
-\item{metric}{A \code{distance_metric} object, or \code{NULL} (default) to
-auto-select based on the number of shared IDs (see \code{id_threshold}).}
-
-\item{id_threshold}{The number of shared IDs at or below which
-\code{\link{ovl_metric}()} is auto-selected (above it,
-\code{per_feature_metric(wasserstein_metric(), power = 0.5)} is used
-instead). Only used when \code{metric = NULL}. Defaults to \code{6}.}
+\item{metric}{A \code{distance_metric} object, or \code{NULL} (default) for the
+normalised Wasserstein distance.}
 
 \item{...}{Forwarded to \code{\link{compute_group_diff}} (e.g.
 \code{max_groups_warn}, \code{max_dim_warn}).}
@@ -28,26 +22,20 @@ matrix, e.g. \code{result["g1", "g2"]}), with an extra
 \code{"metric_label"} attribute and its own \code{print} method.
 }
 \description{
-A convenience wrapper around \code{\link{compute_group_diff}}. When
-\code{metric = NULL} (the default), the metric is chosen automatically
-from the number of shared IDs \code{d}: \code{\link{ovl_metric}()} for
-\code{d <= id_threshold} (still interpretable, not yet dimension-collapsed),
-or \code{\link{per_feature_metric}(\link{wasserstein_metric}(), power =
-0.5)} otherwise -- a per-feature-normalized distance that keeps growing
-informatively with \code{d} instead of collapsing toward a degenerate
-value (see \code{dev/30_package_dev/distance_metrics/distance-metrics.Rmd}
-for the empirical study behind this choice, and the "Choice of metric"
-article). Supplying \code{metric} explicitly bypasses this choice
-entirely and behaves exactly like \code{\link{compute_group_diff}}.
+A convenience wrapper around \code{\link{compute_group_diff}}. By default the
+metric is \code{\link{normalised_metric}(\link{wasserstein_metric}(), power = 0.5)}:
+a per-position-normalised distance that keeps growing informatively with the
+number of positions instead of collapsing toward a degenerate value (see the
+"Choice of metric" article). Supply \code{metric} to use another one; the
+result then equals \code{\link{compute_group_diff}}.
 
-The returned matrix carries the metric actually used (as a label) and
-prints it above the matrix, so an auto-selected default is never silently
-invisible even if the result is stored and printed again later.
+The returned matrix carries the metric used (as a label) and prints it above
+the matrix, so the default is never silently invisible.
 }
 \examples{
-data <- simu_db(nb_id = 8, nb_group = 2, nb_sample = 5, diff_group = 5)
+data <- simu_db(nb_position = 8, nb_group = 2, nb_sample = 5, diff_group = 5)
 kern <- keRnel::variance_kernel(variance = 1) * keRnel::se_kernel(length_scale = 1)
 posterior <- posterior_mean(data, kern)
-group_diff(posterior)                # d = 8 > 6 -> per_feature_metric(wasserstein_metric(), power = 0.5)
-group_diff(posterior, ovl_metric())  # explicit metric, bypasses auto-selection
+group_diff(posterior)                    # normalised Wasserstein distance
+group_diff(posterior, kl_metric())       # explicit metric
 }

@@ -52,7 +52,6 @@ reference:
       - compute_group_diff
       - compute_group_diff_samples
       - compute_multi_diff
-      - calculate_group_overlaps
       - print.group_diff_result
 
   - title: Distance metrics
@@ -66,7 +65,7 @@ reference:
       - mahalanobis_metric
       - mean_diff_metric
       - tvd_metric
-      - per_feature_metric
+      - normalised_metric
       - marginal_metric
       - significant_fraction_metric
       - energy_metric
@@ -74,7 +73,6 @@ reference:
       - sliced_wasserstein_metric
       - evaluate_metric
       - evaluate_sample_metric
-      - requires_shared_kernel
       - is_symmetric_metric
 
   - title: Block-diagonal partitioning

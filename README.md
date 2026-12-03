@@ -13,13 +13,15 @@ data. It places a kernel over the feature dimension (genomic position,
 mass-to-charge ratio, retention time, …) to capture correlation
 structure, fits that kernel by maximum likelihood, and computes a
 posterior profile per group. Groups are then compared as complete
-multivariate profiles via an overlapping coefficient (OVL), giving a
-single, interpretable differential-analysis statistic per region.
+multivariate profiles via a distance between their posteriors
+(normalised Wasserstein by default), giving a single, interpretable
+differential-analysis statistic per region (an exact overlapping
+coefficient, OVL, is available for a single position).
 
 The analysis runs in four steps: simulate or load the data, fit the
 kernel hyperparameters, compute one posterior per group, then compare
-the groups with a distance between posteriors (OVL or normalised
-Wasserstein).
+the groups with a distance between posteriors (normalised Wasserstein
+by default).
 
 ## When to use BayesOmics
 
@@ -31,7 +33,8 @@ ignore that structure and multiply the number of comparisons. BayesOmics
 instead models the whole region jointly: it fits a kernel over the
 feature axis to capture the correlation pattern, then derives one
 posterior profile per group and compares groups as complete multivariate
-objects via a single overlapping coefficient (OVL).
+objects via a single distance between posteriors (normalised Wasserstein
+by default).
 
 Typical use cases:
 
