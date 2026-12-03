@@ -94,6 +94,7 @@ reference:
       - plot_multi_diff
       - plot_posterior_mean
       - plot_posterior_overlap
+      - print.bayesomics_plots
 
 articles:
   - title: Start here

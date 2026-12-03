@@ -177,7 +177,7 @@ new_bayesomics_plots <- function(plots) structure(plots, class = c("bayesomics_p
 
 #' Print a set of BayesOmics plots
 #'
-#' Stacks the plots of the set (for example \code{$heatmap}, \code{$pairs} and \code{$mean}
+#' Stacks the ggplot elements of the set (for example \code{$heatmap}, \code{$pairs} and \code{$mean}
 #' returned by \code{\link{plot_distrib}} with more than two groups) on one page. Each element
 #' remains an ordinary \code{ggplot} object.
 #'
@@ -186,7 +186,10 @@ new_bayesomics_plots <- function(plots) structure(plots, class = c("bayesomics_p
 #' @return \code{x}, invisibly.
 #' @export
 print.bayesomics_plots <- function(x, ...) {
-  gridExtra::grid.arrange(grobs = unclass(x), ncol = 1)
+  ## Only the ggplot elements are stacked (an element that is a list of plots, such as the
+  ## `$pairs` of plot_multi_diff(), stays available but is not part of the page).
+  plots <- Filter(function(p) inherits(p, "ggplot"), unclass(x))
+  gridExtra::grid.arrange(grobs = plots, ncol = 1)
   invisible(x)
 }
 
@@ -708,219 +711,159 @@ plot_distrib <- function(draws, group1 = NULL, group2 = NULL, position = NULL, f
                        index_group1, index_group2)
 }
 
-## One panel of plot_multi_diff(): either the Nb_id probability mass (bar) or
-## its cumulative distribution (line), for a single group pair. `cumulative`
-## actually drives which column/geom is used here (unlike the inspiration
-## code, where it was inferred from whichever column happened to be present).
+## ===========================================================================
+## Region-wide summary of the differences (plot_multi_diff)
+## ===========================================================================
+
+## One panel of plot_multi_diff(): either the probability mass of Nb_position (bar) or its
+## cumulative distribution (line), for a single group pair.
 #' @noRd
-build_multi_diff_panel <- function(db_plot, group1, group2, cumulative, overlap_coef = NULL) {
+build_multi_diff_panel <- function(db_plot, group1, group2, cumulative) {
   if (!cumulative) {
     gg <- ggplot2::ggplot(db_plot) +
       ggplot2::geom_bar(
-        ggplot2::aes(x = .data$Nb_id, y = .data$Proba), stat = "identity", fill = .bo_centre
+        ggplot2::aes(x = .data$Nb_position, y = .data$Proba), stat = "identity", fill = .bo_centre
       ) +
       ggplot2::geom_vline(
-        ggplot2::aes(xintercept = max(.data$Nb_id) / 2), color = .bo_line, linetype = "dashed"
+        ggplot2::aes(xintercept = max(.data$Nb_position) / 2), color = .bo_line, linetype = "dashed"
       ) +
       ggplot2::ylab("Probability") +
-      ggplot2::xlim(c(min(db_plot$Nb_id) - 0.5, max(db_plot$Nb_id) + 0.5))
+      ggplot2::xlim(c(min(db_plot$Nb_position) - 0.5, max(db_plot$Nb_position) + 0.5))
   } else {
     gg <- ggplot2::ggplot(db_plot) +
       ggplot2::geom_line(
-        ggplot2::aes(x = .data$Nb_id, y = .data$Cumul_proba), col = .bo_centre
+        ggplot2::aes(x = .data$Nb_position, y = .data$Cumul_proba), col = .bo_centre
       ) +
       ggplot2::ylab("Cumulative probability") +
-      ggplot2::xlim(c(min(db_plot$Nb_id), max(db_plot$Nb_id)))
+      ggplot2::xlim(c(min(db_plot$Nb_position), max(db_plot$Nb_position)))
   }
 
-  gg <- gg +
+  gg +
     theme_bayesomics() +
     ggplot2::xlab(
-      bquote(paste("Number of IDs i where ", mu[.(group1)]^i > mu[.(group2)]^i))
-    )
-
-  if (!is.null(overlap_coef)) {
-    gg <- gg + ggplot2::ggtitle(bquote(paste("Overlapping coefficient: ", .(round(overlap_coef, 3)))))
-  }
-
-  gg
+      bquote(paste("Number of positions where ", mu[.(group1)] > mu[.(group2)]))
+    ) +
+    ggplot2::ggtitle(paste0(group1, " vs ", group2))
 }
 
-## Overview heatmap for plot_multi_diff()'s >2-groups case: one tile per
-## group pair, filled by Overlap_coef when compute_multi_diff() was given
-## `results` (the exact, region-wide OVL), or otherwise by a proxy derived
-## directly from Diff_proba -- how far the Nb_id distribution's probability
-## mass sits from a 50/50 split around its own midline (1 = balanced/fully
-## overlapping, 0 = fully one-sided/differential) -- so an at-a-glance
-## overview is always available even without `results`. Mirrors
-## plot_group_overlap_heatmap()'s look (same colour scale/theme), but
-## summarizes the *region-wide* Diff_proba/Overlap_coef rather than a
-## single feature's empirical overlap.
+## Overview heatmap for plot_multi_diff() with more than two groups: one tile per pair, filled
+## by how balanced the Nb_position distribution is around its own midline (1 = symmetric, the
+## groups are not ordered; 0 = one group is above the other at every position, every draw).
+## It is a summary of Diff_proba, NOT an overlapping coefficient.
 #' @noRd
 build_multi_diff_heatmap <- function(multi_diff, list_groups, digits = 2) {
-  proba_diff   <- multi_diff$Diff_proba
-  has_overlap  <- !is.null(multi_diff$Overlap_coef)
-
+  proba_diff <- multi_diff$Diff_proba
   pairs  <- utils::combn(list_groups, 2, simplify = FALSE)
   scores <- do.call(rbind, lapply(pairs, function(p) {
-    g1 <- p[1]; g2 <- p[2]
-    db <- proba_diff %>%
-      dplyr::filter((.data$Group1 == g1 & .data$Group2 == g2) | (.data$Group1 == g2 & .data$Group2 == g1))
-    if (has_overlap) {
-      val <- multi_diff$Overlap_coef %>%
-        dplyr::filter((.data$Group1 == g1 & .data$Group2 == g2) | (.data$Group1 == g2 & .data$Group2 == g1)) %>%
-        dplyr::pull(.data$Overlap_coef)
-    } else {
-      mid           <- max(db$Nb_id) / 2
-      cumul_at_mid  <- max(db$Cumul_proba[db$Nb_id <= mid])
-      val           <- 1 - 2 * abs(cumul_at_mid - 0.5)
-    }
-    data.frame(Group1 = g1, Group2 = g2, Overlap = val)
+    db <- proba_diff[proba_diff$Group1 == p[1] & proba_diff$Group2 == p[2] |
+                       proba_diff$Group1 == p[2] & proba_diff$Group2 == p[1], ]
+    mid          <- max(db$Nb_position) / 2
+    cumul_at_mid <- max(db$Cumul_proba[db$Nb_position <= mid])
+    data.frame(Group1 = p[1], Group2 = p[2], Balance = 1 - 2 * abs(cumul_at_mid - 0.5))
   }))
 
   long <- rbind(
     scores,
-    data.frame(Group1 = scores$Group2, Group2 = scores$Group1, Overlap = scores$Overlap),
-    data.frame(Group1 = list_groups,   Group2 = list_groups,   Overlap = 1)
+    data.frame(Group1 = scores$Group2, Group2 = scores$Group1, Balance = scores$Balance),
+    data.frame(Group1 = list_groups,   Group2 = list_groups,   Balance = 1)
   )
 
-  ggplot2::ggplot(long, ggplot2::aes(x = .data$Group1, y = .data$Group2, fill = .data$Overlap)) +
+  ggplot2::ggplot(long, ggplot2::aes(x = .data$Group1, y = .data$Group2, fill = .data$Balance)) +
     ggplot2::geom_tile(color = "white") +
-    ggplot2::geom_text(ggplot2::aes(label = sprintf(paste0("%.", digits, "f"), .data$Overlap)), size = 3) +
-    ggplot2::scale_fill_gradient(low = "#F2F3F8", high = "#5E72A4", limits = c(0, 1), name = "Overlap") +
+    ggplot2::geom_text(ggplot2::aes(label = sprintf(paste0("%.", digits, "f"), .data$Balance)), size = 3) +
+    ggplot2::scale_fill_gradient(low = "#F2F3F8", high = "#5E72A4", limits = c(0, 1), name = "Balance") +
     ggplot2::labs(
-      title = if (has_overlap) "Pairwise overlap (OVL, region-wide)" else "Pairwise overlap (proxy from Nb_id spread)",
+      title = "Pairwise balance of the number of positions where one group is above (1 = balanced, 0 = one-sided)",
       x = NULL, y = NULL
     ) +
     theme_bayesomics() +
-    ggplot2::theme(axis.text.x = ggplot2::element_text(angle = 45, hjust = 1))
+    ggplot2::theme(axis.text.x = ggplot2::element_text(angle = 45, hjust = 1),
+                   plot.title = ggplot2::element_text(size = 9))
 }
 
 #' @title Plot a multivariate summary of group differences
 #'
 #' @description
-#' For every pair of groups present in \code{multi_diff}, builds the
-#' empirical distribution of the number of IDs for which group1's posterior
-#' draw exceeds group2's (see \code{\link{compute_multi_diff}}). This
-#' complements \code{\link{plot_distrib}}'s per-id view with a region-wide,
-#' uncertainty-aware summary of whether two groups are differential.
+#' For every pair of groups present in \code{multi_diff}, shows the distribution of the number of
+#' positions at which group1's posterior draw exceeds group2's (see
+#' \code{\link{compute_multi_diff}}). It complements the one-position view of
+#' \code{\link{plot_distrib}} with a region-wide, uncertainty-aware summary of whether two groups
+#' differ.
 #'
-#' Behaviour depends on how many groups are involved:
+#' The result is a \code{bayesomics_plots} object (printing stacks its plots on one page, each
+#' element is an ordinary \code{ggplot}):
 #' \itemize{
-#'   \item \strong{exactly two groups}: the pair panel (plus the id-mean
-#'     panel if \code{plot_mean = TRUE}), combined via
-#'     \code{gridExtra::grid.arrange} -- unchanged from previous versions.
-#'   \item \strong{more than two groups}: cramming every pair's panel into
-#'     one upper-triangular grid stops being readable well before the panels
-#'     stop fitting (a 4-group design already leaves 2 empty grid cells and
-#'     shrinks 6 panels down to illegibility). Instead, an at-a-glance
-#'     overview -- a heatmap with one tile per pair (plus the id-mean panel
-#'     if requested) -- is displayed immediately, and the full,
-#'     never-capped set of individual pair panels is returned invisibly for
-#'     on-demand inspection (mirrors \code{\link{plot_distrib_each_pair}}'s
-#'     no-cap philosophy), e.g. \code{plot_multi_diff(multi_diff)$pairs[["A_vs_B"]]}.
+#'   \item \strong{two groups}: \code{$pair} (the distribution panel) and, if
+#'     \code{plot_mean = TRUE}, \code{$mean};
+#'   \item \strong{more than two groups}: \code{$heatmap} (one tile per pair, the balance of the
+#'     distribution: 1 when neither group is systematically above, 0 when one always is) and,
+#'     if \code{plot_mean = TRUE}, \code{$mean}. Every pair panel is also available, uncapped,
+#'     in \code{$pairs}, a named list of \code{ggplot}s (\code{"<group1>_vs_<group2>"}) that is
+#'     not part of the stacked page, e.g. \code{plot_multi_diff(multi_diff)$pairs[["1_vs_2"]]}.
 #' }
 #'
-#' @param multi_diff A list, typically coming from
-#'    \code{\link{compute_multi_diff}}, with elements \code{Diff_proba} and
-#'    \code{Diff_mean} (and optionally \code{Overlap_coef}).
-#' @param plot_mean A boolean, indicating whether an additional panel showing
-#'    the posterior mean of every ID (coloured by group, see
-#'    \code{\link{plot_posterior_mean}}) should be displayed. Defaults to
-#'    \code{TRUE}.
-#' @param cumulative A boolean, indicating whether each panel shows the
-#'    cumulative distribution (\code{TRUE}) or the probability mass (\code{FALSE},
-#'    default) of the number of IDs where group1's posterior draw exceeds group2's.
+#' @param multi_diff A list from \code{\link{compute_multi_diff}}, with elements
+#'   \code{Diff_proba} and \code{Diff_mean}.
+#' @param plot_mean Whether to add the posterior mean against the input, coloured by group
+#'   (see \code{\link{plot_posterior_mean}}). Defaults to \code{TRUE}.
+#' @param cumulative Whether each pair panel shows the cumulative distribution (\code{TRUE}) or
+#'   the probability mass (\code{FALSE}, default) of the number of positions.
 #'
-#' @return With exactly two groups: the result of \code{gridExtra::grid.arrange}
-#'    (the pair panel, plus the id-mean panel if \code{plot_mean = TRUE}).
-#'    With more than two groups: invisibly, a list with \code{heatmap} (the
-#'    overview \code{ggplot}, already displayed), \code{pairs} (a named list
-#'    of \code{ggplot} objects, one per pair, named
-#'    \code{"<group1>_vs_<group2>"}), and \code{mean} (the id-mean
-#'    \code{ggplot}, only when \code{plot_mean = TRUE}; also already displayed).
+#' @return A \code{bayesomics_plots} object, see Description.
 #' @export
 #'
 #' @examples
-#' data <- simu_db(nb_id = 8, nb_group = 3, nb_sample = 5, diff_group = 5)
+#' data <- simu_db(nb_position = 8, nb_group = 3, nb_sample = 5, diff_group = 5)
 #' kern <- keRnel::variance_kernel(variance = 1) * keRnel::se_kernel(length_scale = 1)
 #' posterior <- posterior_mean(data, kern)
-#' samples <- sample_posterior(posterior, n = 500)
-#' multi_diff <- compute_multi_diff(samples, results = posterior)
-#' out <- plot_multi_diff(multi_diff)  # displays the heatmap + mean panel
-#' out$pairs[["1_vs_2"]]               # inspect one pair in full detail
+#' draws <- sample_posterior(posterior, n = 500)
+#' out <- plot_multi_diff(compute_multi_diff(draws))
+#' out              # the heatmap and the mean plot, stacked
+#' out$pairs[["1_vs_2"]]  # one pair in detail
 plot_multi_diff <- function(multi_diff, plot_mean = TRUE, cumulative = FALSE) {
 
   if (!is.list(multi_diff) || !all(c("Diff_proba", "Diff_mean") %in% names(multi_diff))) {
     stop("'multi_diff' must be the list returned by compute_multi_diff() (with 'Diff_proba' and 'Diff_mean').")
   }
 
-  required_proba_cols <- c("Group1", "Group2", "Nb_id", "Proba", "Cumul_proba")
+  required_proba_cols <- c("Group1", "Group2", "Nb_position", "Proba", "Cumul_proba")
   if (!all(required_proba_cols %in% names(multi_diff$Diff_proba))) {
     stop(paste0("The following columns are missing from 'multi_diff$Diff_proba': ",
                 paste(setdiff(required_proba_cols, names(multi_diff$Diff_proba)), collapse = ", ")))
   }
 
   if (plot_mean) {
-    required_mean_cols <- c("ID", "Group", "Mean")
+    required_mean_cols <- c("Group", "Mean")
     if (!all(required_mean_cols %in% names(multi_diff$Diff_mean))) {
       stop(paste0("The following columns are missing from 'multi_diff$Diff_mean': ",
                   paste(setdiff(required_mean_cols, names(multi_diff$Diff_mean)), collapse = ", ")))
     }
   }
 
-  proba_diff <- multi_diff$Diff_proba
-
-  list_groups <- proba_diff$Group1 %>%
-    union(proba_diff$Group2) %>%
-    unique()
-
+  proba_diff  <- multi_diff$Diff_proba
+  list_groups <- sort(unique(c(proba_diff$Group1, proba_diff$Group2)))
   if (length(list_groups) < 2) {
     stop("plot_multi_diff() requires at least two groups in 'multi_diff'.")
   }
 
-  ## Every pair's panel, built once up front regardless of group count --
-  ## reused both for the 2-group combined grid and the >2-group drill-down list.
+  ## Every pair's panel, built once whatever the number of groups.
   pair_panels <- list()
-  list_remaining_groups <- list_groups
-  for (i in list_groups) {
-    list_remaining_groups <- list_remaining_groups[-1]
-    for (j in list_remaining_groups) {
-      db_plot <- proba_diff %>%
-        dplyr::filter(
-          (.data$Group1 == i & .data$Group2 == j) | (.data$Group1 == j & .data$Group2 == i)
-        )
-
-      overlap_coef <- NULL
-      if (!is.null(multi_diff$Overlap_coef)) {
-        overlap_coef <- multi_diff$Overlap_coef %>%
-          dplyr::filter(
-            (.data$Group1 == i & .data$Group2 == j) | (.data$Group1 == j & .data$Group2 == i)
-          ) %>%
-          dplyr::pull(.data$Overlap_coef)
-        if (length(overlap_coef) == 0) overlap_coef <- NULL
-      }
-
-      pair_panels[[paste0(i, "_vs_", j)]] <- build_multi_diff_panel(db_plot, i, j, cumulative, overlap_coef)
-    }
+  for (p in utils::combn(list_groups, 2, simplify = FALSE)) {
+    db_plot <- proba_diff[proba_diff$Group1 == p[1] & proba_diff$Group2 == p[2] |
+                            proba_diff$Group1 == p[2] & proba_diff$Group2 == p[1], ]
+    pair_panels[[paste0(p[1], "_vs_", p[2])]] <- build_multi_diff_panel(db_plot, p[1], p[2], cumulative)
   }
 
   mean_panel <- if (plot_mean) build_posterior_mean_plot(multi_diff$Diff_mean) else NULL
 
-  ## Exactly two groups: unchanged behaviour.
   if (length(list_groups) == 2) {
-    grobs <- if (plot_mean) list(pair_panels[[1]], mean_panel) else list(pair_panels[[1]])
-    return(gridExtra::grid.arrange(grobs = grobs, ncol = 1))
+    out <- list(pair = pair_panels[[1]])
+    if (plot_mean) out$mean <- mean_panel
+    return(new_bayesomics_plots(out))
   }
 
-  ## More than two groups: display the overview immediately (heatmap + mean
-  ## panel), and return every individual pair panel invisibly, uncapped and
-  ## never crammed into a shared grid.
-  heatmap_gg <- build_multi_diff_heatmap(multi_diff, list_groups)
-  overview_grobs <- if (plot_mean) list(heatmap_gg, mean_panel) else list(heatmap_gg)
-  gridExtra::grid.arrange(grobs = overview_grobs, ncol = 1)
-
-  out <- list(heatmap = heatmap_gg, pairs = pair_panels)
+  out <- list(heatmap = build_multi_diff_heatmap(multi_diff, list_groups))
   if (plot_mean) out$mean <- mean_panel
-  invisible(out)
+  out$pairs <- pair_panels
+  new_bayesomics_plots(out)
 }

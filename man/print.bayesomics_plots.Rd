@@ -15,7 +15,7 @@
 \code{x}, invisibly.
 }
 \description{
-Stacks the plots of the set (for example \code{$heatmap}, \code{$pairs} and \code{$mean}
+Stacks the ggplot elements of the set (for example \code{$heatmap}, \code{$pairs} and \code{$mean}
 returned by \code{\link{plot_distrib}} with more than two groups) on one page. Each element
 remains an ordinary \code{ggplot} object.
 }
