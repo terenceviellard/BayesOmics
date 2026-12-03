@@ -66,7 +66,7 @@ test_that("resolve_position: errors list the candidates", {
 test_that("resolve_position: a univariate table refuses an explicit position", {
   d <- prepare_plot_draws(data.frame(Group = rep(c("A", "B"), each = 20), Iter = rep(1:20, 2), Draw = rnorm(40)))
   expect_identical(resolve_position(d)$label, "constant")
-  expect_error(resolve_position(d, 1), "no input column")
+  expect_error(resolve_position(d, 1), "no input or Block column")
 })
 
 test_that("a non-integer input value is matched numerically", {

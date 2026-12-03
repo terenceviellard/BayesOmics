@@ -52,7 +52,7 @@ compute_multi_diff <- function(draws) {
                    Cumul_proba = cumsum(proba))
   })
 
-  keys <- c(intersect(names(draws), "Feature"), draws_input_cols(draws), "Group")
+  keys <- c(intersect(names(draws), "Feature"), draws_block_col(draws), draws_input_cols(draws), "Group")
   Diff_mean <- draws %>%
     dplyr::group_by(dplyr::across(dplyr::all_of(keys))) %>%
     dplyr::summarise(Mean = mean(.data$Draw), .groups = "drop")

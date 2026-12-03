@@ -70,18 +70,49 @@ draws_input_cols <- function(draws) {
 }
 
 #' @noRd
+#' @details The Block column of a table of draws (any case), or `NULL`.
+draws_block_col <- function(draws) {
+  nm <- names(draws)
+  bc <- nm[tolower(nm) == "block"]
+  if (length(bc)) bc[1] else NULL
+}
+
+#' @noRd
+#' @details Local id of positions from their input values (`constant` with no input).
+local_ids <- function(df, inputs) {
+  if (!length(inputs)) return(rep("constant", nrow(df)))
+  do.call(paste, c(lapply(inputs, function(i) sprintf("%s=%.17g", tolower(i), df[[i]])), sep = "|"))
+}
+
+#' @noRd
 #' @details One row per distinct position of `draws`: its internal `.id` (the same text
-#'   `prepare_data()` builds, so it matches the names of `muk`), the input columns and a
-#'   readable `label`, ordered by the input values.
+#'   `posterior_mean()` builds, so it matches the names of `muk`: the input values, prefixed by
+#'   `<block> / ` when the draws have a Block column), the Block and input columns (as the
+#'   user named them) and a readable `label`, ordered by Block (in order of appearance) and
+#'   then by the input values.
 draw_positions <- function(draws) {
   inputs <- draws_input_cols(draws)
-  if (!length(inputs)) {
+  bc <- draws_block_col(draws)
+  if (!length(inputs) && is.null(bc)) {
     return(data.frame(.id = "constant", label = "constant", stringsAsFactors = FALSE))
   }
-  pos <- unique(draws[inputs])
-  pos <- pos[do.call(order, unname(pos)), , drop = FALSE]
-  pos$.id <- do.call(paste, c(lapply(inputs, function(i) sprintf("%s=%.17g", tolower(i), pos[[i]])), sep = "|"))
-  pos$label <- do.call(paste, c(lapply(inputs, function(i) paste0(i, "=", as.character(pos[[i]]))), sep = ", "))
+  pos <- unique(draws[c(bc, inputs)])
+  keys <- unname(pos[inputs])
+  if (!is.null(bc)) {
+    pos[[bc]] <- as.character(pos[[bc]])
+    keys <- c(list(match(pos[[bc]], unique(as.character(draws[[bc]])))), keys)
+  }
+  pos <- pos[do.call(order, keys), , drop = FALSE]
+  local <- local_ids(pos, inputs)
+  lab <- if (!length(inputs)) rep(NA_character_, nrow(pos)) else
+    do.call(paste, c(lapply(inputs, function(i) paste0(i, "=", as.character(pos[[i]]))), sep = ", "))
+  if (is.null(bc)) {
+    pos$.id <- local
+    pos$label <- lab
+  } else {
+    pos$.id <- block_id(pos[[bc]], local)
+    pos$label <- ifelse(is.na(lab), pos[[bc]], block_id(pos[[bc]], lab))
+  }
   rownames(pos) <- NULL
   pos
 }
@@ -89,9 +120,9 @@ draw_positions <- function(draws) {
 #' @noRd
 #' @details Internal ids of the rows of `draws`, to be compared with `draw_positions()`.
 draw_row_ids <- function(draws) {
-  inputs <- draws_input_cols(draws)
-  if (!length(inputs)) return(rep("constant", nrow(draws)))
-  do.call(paste, c(lapply(inputs, function(i) sprintf("%s=%.17g", tolower(i), draws[[i]])), sep = "|"))
+  bc <- draws_block_col(draws)
+  local <- local_ids(draws, draws_input_cols(draws))
+  if (is.null(bc)) local else block_id(as.character(draws[[bc]]), local)
 }
 
 #' @noRd

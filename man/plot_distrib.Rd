@@ -29,7 +29,9 @@ plot_distrib(
 
 \item{position}{The position to plot: \code{NULL} (default, the first one), a number (the
 value of the single input), a label such as \code{"Input_day=14"}, or a named list of input
-values, \code{list(Input_day = 14, Input_pos = 1)}. No match, or several, is an error that
+values, \code{list(Input_day = 14, Input_pos = 1)}. With a \code{Block} column in
+\code{draws}, the label is \code{"exon1 / Input_day=14"} and the list may name the block,
+\code{list(Block = "exon1", Input_day = 14)}. No match, or several, is an error that
 lists the candidates.}
 
 \item{feature}{The Feature to plot, when \code{draws} contains several.}

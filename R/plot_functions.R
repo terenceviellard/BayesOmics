@@ -102,8 +102,10 @@ resolve_position <- function(draws, position = NULL) {
   pos <- draw_positions(draws)
   if (is.null(position)) return(pos[1, , drop = FALSE])
   inputs <- draws_input_cols(draws)
-  if (!length(inputs)) {
-    stop("'position' was given but 'draws' has no input column (univariate analysis).", call. = FALSE)
+  bc <- draws_block_col(draws)
+  fields <- c(bc, inputs)
+  if (!length(fields)) {
+    stop("'position' was given but 'draws' has no input or Block column (univariate analysis).", call. = FALSE)
   }
   show <- function(labels) paste0(paste(utils::head(labels, 8), collapse = "; "),
                                   if (length(labels) > 8) "; ..." else "")
@@ -113,15 +115,22 @@ resolve_position <- function(draws, position = NULL) {
   } else if (is.list(position) || (is.numeric(position) && !is.null(names(position)))) {
     position <- as.list(position)
     if (is.null(names(position)) || any(!nzchar(names(position)))) {
-      stop("'position' as a list must be named by input, e.g. list(", inputs[1], " = 1).", call. = FALSE)
+      stop("'position' as a list must be named by input, e.g. list(", fields[1], " = 1).", call. = FALSE)
     }
-    idx <- match(tolower(names(position)), tolower(inputs))
+    idx <- match(tolower(names(position)), tolower(fields))
     if (anyNA(idx)) {
       stop("Unknown input name(s) in 'position': ", paste(names(position)[is.na(idx)], collapse = ", "),
-           ". Available inputs: ", paste(inputs, collapse = ", "), ".", call. = FALSE)
+           ". Available inputs: ", paste(fields, collapse = ", "), ".", call. = FALSE)
     }
-    hit <- Reduce(`&`, lapply(seq_along(position), function(k) .same_number(pos[[inputs[idx[k]]]], position[[k]])))
+    hit <- Reduce(`&`, lapply(seq_along(position), function(k) {
+      col <- fields[idx[k]]
+      if (identical(col, bc)) pos[[col]] == as.character(position[[k]]) else .same_number(pos[[col]], position[[k]])
+    }))
   } else if (is.numeric(position) && length(position) == 1) {
+    if (!length(inputs)) {
+      stop("'position' is a single number but there is no input column: use a label such as \"",
+           pos$label[1], "\" or list(", bc, " = ...).", call. = FALSE)
+    }
     if (length(inputs) != 1) {
       stop("'position' is a single number but there are several inputs (", paste(inputs, collapse = ", "),
            "): use a named list, e.g. list(", inputs[1], " = ", position, ", ...).", call. = FALSE)
@@ -372,11 +381,16 @@ build_faceted_pairs_distrib <- function(draws, pairs, pos_id, prob_CI, show_prob
 #' plot_posterior_mean(draws)
 plot_posterior_mean <- function(draws, feature = NULL, input = NULL) {
   d <- prepare_plot_draws(draws, feature)
-  keys <- c(draws_input_cols(d), "Group")
-  mean_db <- d %>%
+  build_posterior_mean_plot(posterior_mean_table(d), input)
+}
+
+## Posterior mean of every (Block, position, group) of a table of draws.
+#' @noRd
+posterior_mean_table <- function(draws) {
+  keys <- c(draws_block_col(draws), draws_input_cols(draws), "Group")
+  draws %>%
     dplyr::group_by(dplyr::across(dplyr::all_of(keys))) %>%
     dplyr::summarise(Mean = mean(.data$Draw), .groups = "drop")
-  build_posterior_mean_plot(mean_db, input)
 }
 
 ## Shared by plot_posterior_mean() and plot_multi_diff()'s mean panel: both have a table of
@@ -384,24 +398,25 @@ plot_posterior_mean <- function(draws, feature = NULL, input = NULL) {
 #' @noRd
 build_posterior_mean_plot <- function(mean_db, input = NULL) {
   inputs   <- draws_input_cols(mean_db)
+  bc       <- draws_block_col(mean_db)
   n_groups <- length(unique(mean_db$Group))
   colours  <- bo_discrete_colours(n_groups)
 
   if (!length(inputs)) {
-    return(
-      ggplot2::ggplot(mean_db, ggplot2::aes(x = factor(.data$Group), y = .data$Mean, colour = factor(.data$Group))) +
-        ggplot2::geom_point(size = 2.5) +
-        ggplot2::xlab("Group") + ggplot2::ylab("Posterior mean") +
-        theme_bayesomics() +
-        ggplot2::scale_colour_manual(values = colours, name = "Group")
-    )
+    gg <- ggplot2::ggplot(mean_db, ggplot2::aes(x = factor(.data$Group), y = .data$Mean, colour = factor(.data$Group))) +
+      ggplot2::geom_point(size = 2.5) +
+      ggplot2::xlab("Group") + ggplot2::ylab("Posterior mean") +
+      theme_bayesomics() +
+      ggplot2::scale_colour_manual(values = colours, name = "Group")
+    if (!is.null(bc)) gg <- gg + ggplot2::facet_wrap(bc, labeller = ggplot2::label_both)
+    return(gg)
   }
 
   x <- if (is.null(input)) inputs[1] else inputs[match(tolower(input), tolower(inputs))]
   if (is.na(x)) {
     stop("Unknown input '", input, "'. Available inputs: ", paste(inputs, collapse = ", "), ".", call. = FALSE)
   }
-  others <- setdiff(inputs, x)
+  others <- c(bc, setdiff(inputs, x))
 
   gg <- ggplot2::ggplot(
     mean_db,
@@ -624,11 +639,7 @@ plot_distrib_multi_group <- function(draws, groups, pos_id, pos_label, prob_CI, 
     pairs   = build_faceted_pairs_distrib(draws, selected, pos_id, prob_CI, show_prob, mean_bar)
   )
   if (plot_mean) {
-    keys <- c(draws_input_cols(draws), "Group")
-    mean_db <- draws %>%
-      dplyr::group_by(dplyr::across(dplyr::all_of(keys))) %>%
-      dplyr::summarise(Mean = mean(.data$Draw), .groups = "drop")
-    out$mean <- build_posterior_mean_plot(mean_db, input)
+    out$mean <- build_posterior_mean_plot(posterior_mean_table(draws), input)
   }
   new_bayesomics_plots(out)
 }
@@ -659,7 +670,9 @@ plot_distrib_multi_group <- function(draws, groups, pos_id, pos_label, prob_CI, 
 #' @param group2 The group compared to \code{group1}. If \code{NULL} (default), see Description.
 #' @param position The position to plot: \code{NULL} (default, the first one), a number (the
 #'   value of the single input), a label such as \code{"Input_day=14"}, or a named list of input
-#'   values, \code{list(Input_day = 14, Input_pos = 1)}. No match, or several, is an error that
+#'   values, \code{list(Input_day = 14, Input_pos = 1)}. With a \code{Block} column in
+#'   \code{draws}, the label is \code{"exon1 / Input_day=14"} and the list may name the block,
+#'   \code{list(Block = "exon1", Input_day = 14)}. No match, or several, is an error that
 #'   lists the candidates.
 #' @param feature The Feature to plot, when \code{draws} contains several.
 #' @param prob_CI A number between 0 and 1, the level of the credible interval (CI), shown as
