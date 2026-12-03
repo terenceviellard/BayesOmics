@@ -1,9 +1,9 @@
 ---
-title: "10 · Scaling up with a block-diagonal partition"
-description: "Split many features into independent blocks to fit and compare at scale."
+title: "10 · Scaling up with Blocks"
+description: "Split the positions of a Feature into independent Blocks to fit and compare at scale."
 output: rmarkdown::html_vignette
 vignette: >
-  %\VignetteIndexEntry{10 · Scaling up with a block-diagonal partition}
+  %\VignetteIndexEntry{10 · Scaling up with Blocks}
   %\VignetteEngine{knitr::rmarkdown}
   %\VignetteEncoding{UTF-8}
 ---
@@ -17,97 +17,88 @@ library(keRnel)
 library(BayesOmics)
 ```
 
-`posterior_mean()` fits one kernel matrix covering every feature in a group
-at once -- fine at 40 features, expensive well before a few thousand.
-`fit_block_posterior()` splits the features into independent blocks first
-and fits/inverts each block separately, trading a bit of cross-block
-correlation for a much smaller matrix per fit.
+By default `posterior_mean()` fits one kernel matrix covering every position of
+a Feature -- fine at 40 positions, expensive well before a few thousand.
+Adding a **`Block`** column to the data splits the positions into independent
+blocks: each block is fitted and inverted on its own, trading a bit of
+cross-block correlation for a much smaller matrix per fit. There is no
+separate function to call: `fit_kernel()` and `posterior_mean()` read the
+column.
 
-## Partition and fit
+## Add a Block column
 
-`partition_by_range()` groups features whose `Input` falls in the same
-interval -- nearby features stay correlated within a block, distant ones
-are (correctly) treated as unrelated:
+Nearby positions stay correlated within a block, distant ones are treated as
+unrelated. Here the 40 positions are cut into 4 blocks of 10 consecutive
+positions:
 
 ```{r}
 set.seed(9)
 kern_true <- variance_kernel(variance = 10) * se_kernel(length_scale = 15)
-data <- simu_db_kernel(kernel = kern_true, nb_id = 40, nb_group = 2, nb_sample = 8,
-                        diff_group = 0.8, var_sample = 5, range_input = c(0, 200),
-                        integer_input = TRUE, input_grid = TRUE)
+data <- simu_db_kernel(kernel = kern_true, nb_position = 40, nb_group = 2, nb_sample = 8,
+                       diff_group = 0.8, var_sample = 5, range_input = c(0, 200),
+                       integer_input = TRUE, input_grid = TRUE)
+rank <- match(data$Input, sort(unique(data$Input)))
+data$Block <- paste0("block", (rank - 1) %/% 10 + 1)
+table(data$Block[data$Group == "1" & data$Sample == 1])
+```
 
+## Fit and compute the posterior
+
+```{r}
 kern_template <- variance_kernel(variance = 1) * se_kernel(length_scale = 50) +
   white_noise_kernel(noise = 1)
-partition <- partition_by_range(n_bins = 4)
-fit <- fit_block_posterior(data, partition, kern = kern_template, pooled = TRUE,
-                            prior_mean = mean(data$Output), prior_cov = 1)
-fit$blocks
+fit  <- fit_kernel(data, kern_template)
+fit
+post <- posterior_mean(data, fit)
+post
 ```
 
-`kern` is an *unfitted* template here: `fit_kernel()` is run once per block
-rather than once for the whole dataset.
+Because the data have a `Feature` column, the results are indexed by Feature (`post[["Feature_1"]]`).
+The kernel is fitted once per Block (each with its own hyperparameters), and
+the blocks are then concatenated into one posterior: positions are named
+`<block> / <input>`, and the covariance of a group is block-diagonal.
 
-## Each block is a normal posterior_mean() result
+## Compare the groups as usual
 
-`fit$block_results[[b]]` is exactly what `posterior_mean()` would have
-returned on that block alone -- every existing function (`group_diff()`,
-`compute_group_diff()`, ...) works on it unchanged:
+Every downstream function works on the concatenated posterior unchanged:
 
 ```{r}
-sapply(fit$blocks, function(b) group_diff(fit$block_results[[b]])[1, 2])
+group_diff(post)
+draws <- sample_posterior(post, n = 200)
+head(draws)
 ```
 
-## Reassembling a full-length result
+Draws carry a `Block` column, and plots accept it in `position =`, e.g.
+`plot_distrib(draws, position = list(Block = "block2", Input = 80), feature = "Feature_1")`.
 
-`get_muk_block()`/`get_sigmak_block()` concatenate the per-block pieces back
-into one posterior mean vector / list of block covariances for a group,
-when you need the full picture rather than block-by-block:
+## What is given up
 
-```{r}
-muk <- get_muk_block(fit, unique(data$Group)[1])
-length(muk)
-sapply(get_sigmak_block(fit, unique(data$Group)[1]), dim)
-```
+The covariance of a group is block-diagonal: every off-block entry is exactly
+`0`.
 
-Each block is 10x10 here, never the full 40x40.
-
-Reassembling the blocks side by side also makes the trade-off visible: the
-full covariance is block-diagonal, every off-block entry exactly `0` --
-cross-block correlation is what's being given up in exchange for a much
-smaller matrix per fit:
-
-```{r, fig.alt = "Heatmap of the reassembled 40x40 covariance matrix, showing four dense diagonal blocks and zero everywhere off-block"}
-sigma_blocks <- get_sigmak_block(fit, unique(data$Group)[1])
-full_dim  <- sum(sapply(sigma_blocks, nrow))
-full_mat  <- matrix(0, full_dim, full_dim)
-ids_order <- unlist(lapply(sigma_blocks, rownames))
-offset <- 0
-for (b in sigma_blocks) {
-  n <- nrow(b)
-  full_mat[(offset + 1):(offset + n), (offset + 1):(offset + n)] <- b
-  offset <- offset + n
-}
-rownames(full_mat) <- ids_order
-colnames(full_mat) <- ids_order
-mat_df <- as.data.frame(as.table(full_mat))
+```{r, fig.alt = "Heatmap of the 40x40 covariance matrix, showing four dense diagonal blocks and zero everywhere off-block"}
+one <- post[["Feature_1"]]
+entry <- one$groups[[1]]
+sigma <- get_sigmak(entry, one$kernels)
+mat_df <- as.data.frame(as.table(sigma))
 names(mat_df) <- c("Row", "Col", "Value")
-mat_df$Row <- factor(mat_df$Row, levels = ids_order)
-mat_df$Col <- factor(mat_df$Col, levels = rev(ids_order))
 ggplot2::ggplot(mat_df, ggplot2::aes(Row, Col, fill = Value)) +
   ggplot2::geom_tile() +
   ggplot2::scale_fill_gradient(low = "white", high = "#5E72A4") +
-  ggplot2::labs(title = "Reassembled covariance: block-diagonal structure", x = NULL, y = NULL) +
+  ggplot2::scale_y_discrete(limits = rev) +
+  ggplot2::labs(title = "Block-diagonal structure", x = NULL, y = NULL) +
   ggplot2::theme(axis.text = ggplot2::element_blank(), axis.ticks = ggplot2::element_blank())
 ```
 
 ## Takeaways
 
-- Passing an unfitted kernel *template* (not `NULL`) fits it independently
-  per block via `fit_kernel()` -- the same object you would use directly with
-  `posterior_mean()`.
-- Each block behaves as a standalone `posterior_mean()` result: no new
-  metric API to learn, just call the usual functions per block.
+- A `Block` column is all it takes: each block gets its own kernel fit, prior
+  mean and completeness check, and the result is one ordinary posterior.
+- Blocks are independent, so the cost grows with the block size, not with the
+  total number of positions.
+- Several Features and Blocks combine: the result is then indexed by Feature
+  (see the Feature loop in `?posterior_mean`).
 
 ## Related
 
-[Basic pipeline](01_basic_pipeline.html) -- [Comparing more than two groups](05_multi_group.html) -- [Performance at a glance](11_performance.html).
+[Basic pipeline](01_basic_pipeline.html) -- [Comparing more than two groups](05_multi_group.html).

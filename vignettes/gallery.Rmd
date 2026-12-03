@@ -49,7 +49,7 @@ Click a figure to open the article where it is built and explained.
 
 <div class="col-md-6">
 <a href="10_block_diagonal.html"><img class="img-fluid" src="figures/gallery_block_sparsity.png" alt="Block-diagonal covariance matrix"></a>
-<p><strong>Block-diagonal covariance</strong><br>What splitting into blocks gives up, and gains. <a href="10_block_diagonal.html">Block-diagonal partition</a></p>
+<p><strong>Block-diagonal covariance</strong><br>What splitting into blocks gives up, and gains. <a href="10_block_diagonal.html">Scaling up with Blocks</a></p>
 </div>
 
 </div>

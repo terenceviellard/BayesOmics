@@ -75,11 +75,10 @@ See [Choosing a metric](06_metric_choice.html) and
 ## Scale: when there are many features
 
 The posterior involves a covariance matrix as large as the number of
-features, and inverting it becomes costly. **Block-diagonal** fitting
-splits the features into independent blocks, trading a little cross-block
+positions, and inverting it becomes costly. A **Block** column
+splits the positions into independent blocks, trading a little cross-block
 correlation for a much smaller problem per block.
-See [Block-diagonal partition](10_block_diagonal.html) and
-[Performance at a glance](11_performance.html).
+See [Scaling up with Blocks](10_block_diagonal.html).
 
 ## Assumptions to keep in mind
 

@@ -27,9 +27,9 @@ matches exactly what you would see in your own console.
 ## Optimization did not converge
 
 ```{r, warning = TRUE}
-data <- simu_db(nb_id = 20)
+data <- simu_db(nb_position = 20)
 kern <- variance_kernel(variance = 0.01) * se_kernel(length_scale = 0.01)
-opt  <- fit_kernel(kern, data, prior_mean = 0, prior_cov = 1, max_iter = 1)
+opt  <- fit_kernel(data, kern, mu_0 = 0, lambda_0 = 1, max_iter = 1)[["Feature_1"]]
 ```
 
 **Cause:** L-BFGS-B stopped before satisfying its convergence criterion -- usually
@@ -162,5 +162,5 @@ e.g. `data <- droplevels(data[data$Group %in% kept_groups, ])`.
 | [08 Kernel choice](08_kernel_choice.html) | Choosing a kernel other than Squared Exponential. |
 | [07 Unequal sample sizes](07_unequal_sample_size.html) | How unbalanced designs (different replicate counts *per group*) affect posterior width and the final comparison, and why it remains valid even with strongly unequal counts. |
 | [09 Multi-dimensional input](09_multi_dim_input.html) | `Input` with more than one dimension (`Input_ID`), and why the fit code needs no change. |
-| [10 Block-diagonal partition](10_block_diagonal.html) | Scaling up to many features via a block-diagonal partition (`fit_block_posterior()`). |
+| [10 Scaling up with Blocks](10_block_diagonal.html) | Scaling up to many positions with a `Block` column. |
 | [03 Real data](03_real_data.html) | Reshaping a real dataset (not a simulation) into the BayesOmics long format, including a ready-to-use AI-assistant prompt. |

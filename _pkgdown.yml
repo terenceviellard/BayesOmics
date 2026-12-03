@@ -113,7 +113,6 @@ articles:
       - 08_kernel_choice
       - 09_multi_dim_input
       - 10_block_diagonal
-      - 11_performance
   - title: Gallery
     navbar: Gallery
     desc: The key figures at a glance, each linking to its article.
