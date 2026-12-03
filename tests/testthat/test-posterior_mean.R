@@ -1,8 +1,8 @@
-make_new_data <- function(n = 5, p = 4, groups = c("A", "B"), seed = 1, inputs = TRUE) {
+make_new_data <- function(n = 5, p = 4, groups = c("A", "B"), seed = 1, inputs = TRUE, feature = FALSE) {
   set.seed(seed)
   d <- expand.grid(Input = seq(0, 9, length.out = p), Sample = paste0("s", seq_len(n)), Group = groups,
                    stringsAsFactors = FALSE)
-  d$Feature <- "f1"
+  if (feature) d$Feature <- "f1"
   d$Output <- rnorm(nrow(d), mean = ifelse(d$Group == groups[1], 2, 5) + d$Input / 3)
   if (!inputs) d$Input <- NULL
   d
@@ -70,13 +70,13 @@ test_that("posterior_mean validates lambda_0 and mu_0", {
   expect_error(posterior_mean(d, kern_se(), mu_0 = 1:3), "one number per position")
 })
 
-test_that("posterior_mean refuses NA/Inf values and several Feature values", {
+test_that("posterior_mean refuses NA/Inf values; the core refuses several Feature values", {
   d <- make_new_data(); d$Output[1] <- NA
   expect_error(posterior_mean(d, kern_se()), "Missing values")
   d <- make_new_data(); d$Output[1] <- Inf
   expect_error(posterior_mean(d, kern_se()), "numeric and finite")
-  d <- make_new_data(); d2 <- d; d2$Feature <- "f2"
-  expect_error(posterior_mean(rbind(d, d2), kern_se()), "'Feature' has several values")
+  d <- make_new_data(feature = TRUE); d2 <- d; d2$Feature <- "f2"
+  expect_error(prepare_data(rbind(d, d2)), "'Feature' has several values")  # the core analyses one Feature
 })
 
 test_that("posterior_mean: incomplete replicates are an error, or dropped with incomplete = 'drop'", {
@@ -90,13 +90,14 @@ test_that("posterior_mean: incomplete replicates are an error, or dropped with i
 # -- return structure --------------------------------------------------------------
 
 test_that("posterior_mean returns the documented structure", {
-  post <- posterior_mean(make_new_data(), kern_se())
+  post <- posterior_mean(make_new_data(feature = TRUE), kern_se())[["f1"]]
   expect_s3_class(post, "bayesomics_posterior")
   expect_true(all(c("kernels", "groups", "positions", "prior", "kernel", "feature", "block") %in% names(post)))
   expect_named(post$groups, c("A", "B"))
   expect_true(all(c("muk", "kernel_key", "scale", "n_obs") %in% names(post$groups[["A"]])))
   expect_identical(post$feature, "f1")
   expect_null(post$block)
+  expect_null(posterior_mean(make_new_data(), kern_se())$feature)
   expect_equal(nrow(post$positions), 4)
 })
 
@@ -266,7 +267,7 @@ test_that("kern = NULL: few replicates warn (counted in replicates), zero varian
 # -- print -----------------------------------------------------------------------------
 
 test_that("print shows the Feature, the groups and truncates long posteriors", {
-  post <- posterior_mean(make_new_data(p = 12), kern_se())
+  post <- posterior_mean(make_new_data(p = 12, feature = TRUE), kern_se())[["f1"]]
   out <- capture.output(print(post))
   expect_true(any(grepl("Feature f1", out)))
   expect_true(any(grepl("Group A", out)))

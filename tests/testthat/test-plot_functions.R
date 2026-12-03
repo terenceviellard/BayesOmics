@@ -142,7 +142,7 @@ test_that("build_multi_diff_heatmap: a systematically ordered pair scores 0, an 
 test_that("plot_multi_diff works end-to-end via simu_db -> posterior_mean -> sample_posterior -> compute_multi_diff", {
   set.seed(8)
   data  <- simu_db(nb_position = 6, nb_group = 3, nb_sample = 5, diff_group = 5)
-  post  <- posterior_mean(data, make_kernel() + keRnel::white_noise_kernel(noise = 0.5))
+  post  <- posterior_mean(data, make_kernel() + keRnel::white_noise_kernel(noise = 0.5))[[1]]
   draws <- sample_posterior(post, n = 200)
   res <- plot_multi_diff(compute_multi_diff(draws))
   expect_length(res$pairs, 3)

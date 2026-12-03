@@ -43,7 +43,10 @@ paper; \code{TRUE}: REML.}
 its group; \code{"drop"} removes those replicates.}
 }
 \value{
-A list of class \code{bayesomics_posterior} with \code{kernels} (kernel matrices
+Without a \code{Feature} column, a list of class \code{bayesomics_posterior} (see
+below); with one, a list of class \code{bayesomics_posterior_set}, one such posterior
+per Feature (named by Feature), with \code{$log} and \code{$prior}
+(see \code{\link{print.bayesomics_posterior_set}}). A posterior has \code{kernels} (kernel matrices
 named by position, shared by reference between groups with the same positions),
 \code{groups} (per group: \code{muk}, the posterior mean named by position;
 \code{kernel_key}; \code{scale}, the divisor \eqn{N + \lambda_0} applied to the kernel
@@ -61,9 +64,17 @@ Column names are not case-sensitive. The data must contain \code{Output},
 \code{Group} and \code{Sample} (the replicate or individual), and optionally
 \code{Input} (one input) or \code{Input_<name>} (one column per input); with no
 input column the function runs in \strong{univariate mode} (a warning is issued): each
-group is a single position. A \code{Feature} column may be present but must have a
-single value here. Each (group, sample) must be observed at every position of its
-group. The positions are identified internally; the user never supplies an identifier.
+group is a single position. Each (group, sample) must be observed at every position of
+its group. The positions are identified internally; the user never supplies an identifier.
+
+\strong{Several Features.} When the data has a \code{Feature} column, every Feature is an
+independent analysis and the function loops over them (even with a single Feature). The
+result is then indexed by Feature: \code{post[["gene1"]]} is an ordinary posterior,
+\code{post$log} records the errors and warnings met in the loop (a Feature that fails is
+logged and the others are still computed; warnings are recorded there instead of being
+printed) and \code{post$prior} gives the prior used for each Feature. \code{mu_0} must
+then be \code{NULL} (the mean of each Feature) or one number; \code{kern} may be the
+result of \code{\link{fit_kernel}} on the same data (one kernel per Feature).
 
 With \code{kern = NULL} a diagonal kernel (every position independent) is fitted in
 closed form: with the likelihood of the paper (the default) the noise variance is
@@ -74,8 +85,13 @@ REML estimate from the residuals around each group's own mean, which uses neithe
 \examples{
 data <- simu_db(nb_position = 8, nb_group = 2, nb_sample = 5)
 kern <- keRnel::variance_kernel(variance = 1) * keRnel::se_kernel(length_scale = 1)
-posterior <- posterior_mean(data, kern)
-posterior$groups[["1"]]$muk
+posterior <- posterior_mean(data, kern)  # `data` has a Feature column: one analysis per Feature
+posterior                                 # one row per Feature, then the log
+posterior[["Feature_1"]]$groups[["1"]]$muk
+posterior$log
+
+# Without a Feature column the result is a single posterior:
+posterior_mean(data[data$Feature == "Feature_1", names(data) != "Feature"], kern)
 
 # Univariate mode (a single position): no input column, no kernel needed --
 # a warning is issued and the noise variance is estimated in closed form:
