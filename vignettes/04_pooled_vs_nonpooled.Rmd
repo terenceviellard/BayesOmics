@@ -18,30 +18,32 @@ library(keRnel)
 library(ggplot2)
 ```
 
-`fit_kernel(..., group_col = "Group", pooled = )` decides whether a kernel
+`fit_kernel(data, kern, pooled = )` decides whether a kernel
 is fit once, shared across every group (`pooled = TRUE`, the default), or
 independently, one fit per group (`pooled = FALSE`). Here, `Treatment` has a
 genuinely *larger kernel variance* than `Control` -- still the same shared
 `length_scale`.
-The rest of the framework is agnostic to this choice, whether in univariate or multivariate analyses. For analyses with few replicates, the “pooled” option is preferred to improve the quality of the kernel estimate. 
+The rest of the framework is agnostic to this choice, whether in univariate or multivariate analyses. For analyses with few replicates, the "pooled" option is preferred to improve the quality of the kernel estimate.
+
 ## Data
+
+The data have no `Feature` column, so the results below are a single kernel (or a
+list of kernels, one per group) rather than a set indexed by Feature.
 
 ```{r}
 set.seed(2)
-nb_id <- 15
-ids <- paste0("ID_", seq_len(nb_id))
-positions <- matrix(sort(runif(nb_id, 0, 30)), ncol = 1)
-rownames(positions) <- ids
+nb_position <- 15
+positions <- matrix(sort(runif(nb_position, 0, 30)), ncol = 1)
 
 kern_control   <- variance_kernel(variance = 1) * se_kernel(length_scale = 5)
 kern_treatment <- variance_kernel(variance = 4) * se_kernel(length_scale = 5)
 
 make_group_kernel <- function(kern_true, label, nb_sample = 10, var_sample = 0.3) {
-  Sigma <- evaluate(kern_true, positions, positions) + var_sample * diag(nb_id)
+  Sigma <- evaluate(kern_true, positions, positions) + var_sample * diag(nb_position)
   L <- t(chol(Sigma))
   do.call(rbind, lapply(seq_len(nb_sample), function(s) {
-    y <- 10 + as.vector(L %*% rnorm(nb_id))
-    data.frame(ID = ids, Group = label, Sample = s, Input = positions[, 1], Output = y)
+    y <- 10 + as.vector(L %*% rnorm(nb_position))
+    data.frame(Group = label, Sample = s, Input = positions[, 1], Output = y)
   }))
 }
 data <- rbind(
@@ -52,38 +54,43 @@ data <- rbind(
 
 ## Fit both ways
 
+The template includes a white-noise term to absorb the measurement noise:
+
 ```{r}
-kern_template <- variance_kernel(variance = 1) * se_kernel(length_scale = 1)
+kern_template <- variance_kernel(variance = 1) * se_kernel(length_scale = 3) +
+  white_noise_kernel(noise = 0.3)
 
-kern_pooled <- fit_kernel(kern_template, data, prior_cov = 0.3,
-                           group_col = "Group", pooled = TRUE, verbose = TRUE)$kern
-
-# pooled = FALSE fits each group directly on its own (non-demeaned) data, so
-# -- unlike the pooled fit above, where group_col's demeaning makes prior_mean
-# irrelevant -- prior_mean must match Output's real baseline here (10).
-fits_nonpooled <- fit_kernel(kern_template, data, prior_mean = 10, prior_cov = 0.3,
-                              group_col = "Group", pooled = FALSE, verbose = TRUE)
-kern_by_group  <- lapply(fits_nonpooled, function(f) f$kern)
+kern_pooled   <- fit_kernel(data, kern_template, pooled = TRUE)
+kern_by_group <- fit_kernel(data, kern_template, pooled = FALSE)
 
 get_trainable_params(kern_pooled)
 lapply(kern_by_group, get_trainable_params)
 ```
 
-`pooled = FALSE` recovers each group's own `variance` (close to the true `1`
-and `4`); `pooled = TRUE` compromises on a single value in between, since it
-assumes one kernel is shared.
+`pooled = FALSE` returns a named list with one kernel per group. It recovers
+each group's own `variance` (the ratio is close to the true `4`); `pooled = TRUE`
+compromises on a single value in between, since it assumes one kernel is
+shared.
+
+## Use the fits in the posterior
+
+`posterior_mean()` accepts either form and uses the kernel of each group:
+
+```{r}
+group_diff(posterior_mean(data, kern_pooled))
+group_diff(posterior_mean(data, kern_by_group))
+```
 
 ## Visualizing the fitted kernels
 
-Since these are `variance * se_kernel(length_scale)` kernels, their shape is
-fully described by the covariance between two Input positions as a function
-of the distance between them. Plotting that curve for the pooled kernel and
-for each group's own non-pooled kernel shows exactly what "compromise" means
-here: the pooled curve sits between the two, in both height (variance) and
-spread (length_scale):
+Since these are `variance * se_kernel(length_scale)` kernels (plus noise on the
+diagonal), their shape is described by the covariance between two Input
+positions as a function of the distance between them. Plotting that curve for
+the pooled kernel and for each group's own non-pooled kernel shows what
+"compromise" means here: the pooled curve sits between the two:
 
 ```{r}
-dist_grid <- seq(0, 15, length.out = 100)
+dist_grid <- seq(0.001, 15, length.out = 100)
 ref      <- matrix(0, nrow = 1)
 grid_mat <- matrix(dist_grid, ncol = 1)
 
@@ -105,19 +112,16 @@ ggplot(curve_df, aes(distance, covariance, color = Kernel)) +
        title = "Fitted kernel shape: pooled vs. non-pooled")
 ```
 
-
 ## Takeaways
 
-- `pooled` in `fit_kernel(..., group_col = "Group", pooled = )` means the
-  same thing as in `posterior_mean(kern = NULL, pooled = )` for the
-  closed-form fit: one fit shared across every group, or one independent
-  fit per group.
+- `pooled` means the same thing in `fit_kernel(data, kern, pooled = )` and in
+  `posterior_mean(data, kern = NULL, pooled = )` for the closed-form fit: one
+  fit shared across every group, or one independent fit per group.
 - Non-pooled fitting is more faithful when groups genuinely differ (in
-  noise, or in the kernel's own hyperparameters). `group_diff()`/`ovl_metric()`
-  still work in that case -- they fall back to a Monte Carlo/KDE estimate
-  automatically instead of the exact closed form (see the metric-choice
-  article for the accuracy tradeoff of that fallback).
+  noise, or in the kernel's own hyperparameters). The comparison functions
+  work in that case too: the groups simply have different covariances, and the
+  metric (e.g. the Wasserstein distance) handles them.
 
 ## Related
 
-[Choosing a metric: OVL vs. Wasserstein](06_metric_choice.html) -- [Basic pipeline](01_basic_pipeline.html).
+[Interpreting scores](06_interpret_scores.html) -- [Basic pipeline](01_basic_pipeline.html).

@@ -1,9 +1,9 @@
 ---
-title: "02 · Univariate mode: comparing two groups with no feature axis"
-description: "Compare two groups when there is no feature axis: one scalar per replicate, fitted in closed form."
+title: "02 · Univariate mode: comparing two groups with no input"
+description: "Compare two groups when there is no input: one scalar per replicate, fitted in closed form."
 output: rmarkdown::html_vignette
 vignette: >
-  %\VignetteIndexEntry{02 · Univariate mode: comparing two groups with no feature axis}
+  %\VignetteIndexEntry{02 · Univariate mode: comparing two groups with no input}
   %\VignetteEngine{knitr::rmarkdown}
   %\VignetteEncoding{UTF-8}
 ---
@@ -18,10 +18,10 @@ library(ggplot2)
 ```
 
 You have two groups of replicate measurements on a single quantity -- no
-feature/covariate axis at all (e.g. one protein's abundance, or a single
+covariate axis at all (e.g. one protein's abundance, or a single
 summary score). There is nothing for a kernel to correlate against, so
-supplying neither `ID` nor `Input` switches `posterior_mean()` into
-univariate mode: each group is treated as one feature.
+supplying no `Input` column switches `posterior_mean()` into
+univariate mode: each group is treated as a single position.
 
 ## Data
 
@@ -40,7 +40,7 @@ ggplot(data, aes(Group, Output, color = Group)) +
 
 ## Fit and compare
 
-No `kern` is supplied either: with a single feature per group,
+No `kern` is supplied either: with a single position per group,
 `posterior_mean()` fits a closed-form residual-variance kernel itself.
 
 ```{r}
@@ -48,27 +48,26 @@ posterior <- posterior_mean(data, mu_0 = mean(data$Output), lambda_0 = 1)
 group_diff(posterior)
 ```
 
-The warning above ("running in univariate mode...") is expected -- it
-confirms the mode switch rather than signalling a mistake.
+The warning above ("No input column ... univariate mode") is expected -- it
+confirms the mode switch rather than signalling a mistake. The results are
+indexed by Feature because the simulated data have a `Feature` column.
 
 ## Visualize the difference
 
-With a single feature per group, `plot_posterior_overlap()` shows exactly
-what the OVL number summarizes: both groups' posterior densities, with the
-region of overlap shaded:
+With a single position per group, `plot_posterior_overlap()` shows both
+groups' posterior densities, with the region of overlap shaded:
 
 ```{r}
 samples <- sample_posterior(posterior, n = 2000)
-plot_posterior_overlap(samples, group1 = "Control", group2 = "Treatment",
-                        id = unique(samples$ID)[1])
+plot_posterior_overlap(samples, group1 = "Control", group2 = "Treatment")
 ```
 
 ## Takeaways
 
-- Univariate mode needs both `ID` and `Input` *absent*, not just one of them.
+- Univariate mode means the `Input` column is *absent* (`Feature` is optional).
 - Everything downstream (`group_diff()`, the metric family,
-  the plots) works unchanged -- a single feature is just a group with `nb_id = 1`.
+  the plots) works unchanged -- a single position is just a group with `nb_position = 1`.
 
 ## Related
 
-[Basic pipeline](01_basic_pipeline.html) (the general multi-feature case) -- [Pooled vs. non-pooled fitting](04_pooled_vs_nonpooled.html).
+[Basic pipeline](01_basic_pipeline.html) (the general case with an input) -- [Pooled vs. non-pooled fitting](04_pooled_vs_nonpooled.html).

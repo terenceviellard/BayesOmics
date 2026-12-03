@@ -104,7 +104,7 @@ articles:
     contents:
       - 04_pooled_vs_nonpooled
       - 05_multi_group
-      - 06_metric_choice
+      - 06_interpret_scores
       - 07_unequal_sample_size
   - title: Advanced
     navbar: Advanced
