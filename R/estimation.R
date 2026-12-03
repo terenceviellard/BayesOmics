@@ -361,8 +361,12 @@ fit_kernel <- function(data, kern = NULL, mu_0 = NULL, lambda_0 = 1, reml = FALS
   incomplete <- match.arg(incomplete)
   cells <- split_by_feature(data)
   if (!is.null(cells)) {
-    return(fit_by_feature(cells, kern, mu_0, lambda_0, reml, pooled, pen_diag, verbose, max_iter,
-                          factr, pgtol, track_trace, df_warn, incomplete))
+    return(fit_by_feature(cells, count_cells(data), kern, mu_0, lambda_0, reml, pooled, pen_diag,
+                          verbose, max_iter, factr, pgtol, track_trace, df_warn, incomplete))
+  }
+  if (!is.null(split_by_block(data))) {
+    return(fit_blocks(data, kern, mu_0, lambda_0, reml, pooled, pen_diag, verbose, max_iter, factr,
+                      pgtol, track_trace, df_warn, incomplete))
   }
   prep <- prepare_data(data, incomplete = incomplete)
   fit_kernel_core(prep, kern = kern, mu_0 = mu_0, lambda_0 = lambda_0, reml = reml, pooled = pooled,

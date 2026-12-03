@@ -5,9 +5,23 @@
 #'   `posterior_mean_core()`) divided by `group_entry$scale` (`N + lambda_0`).
 #'   Rows and columns are named by the positions' internal identifiers `.id`,
 #'   in the order of `names(group_entry$muk)`.
+#'
+#'   For a posterior concatenated from Blocks (`group_entry$blocks` is then the Block of
+#'   each position) the blocks are independent: the covariance is block-diagonal, each block
+#'   being its own kernel matrix divided by its own scale (the number of replicates may
+#'   differ between Blocks), and zero between blocks. Only the matrix asked for is built.
 get_sigmak <- function(group_entry, kernels) {
   ids <- names(group_entry$muk)
-  sigmak <- kernels[[group_entry$kernel_key]][ids, ids, drop = FALSE] / group_entry$scale
+  if (is.null(group_entry$blocks)) {
+    sigmak <- kernels[[group_entry$kernel_key]][ids, ids, drop = FALSE] / group_entry$scale
+  } else {
+    sigmak <- matrix(0, length(ids), length(ids), dimnames = list(ids, ids))
+    block_of <- group_entry$blocks[ids]
+    for (b in unique(block_of)) {
+      sub <- ids[block_of == b]
+      sigmak[sub, sub] <- kernels[[group_entry$kernel_key[[b]]]][sub, sub, drop = FALSE] / group_entry$scale[[b]]
+    }
+  }
   dimnames(sigmak) <- list(ids, ids)
   sigmak
 }
@@ -181,10 +195,18 @@ posterior_mean <- function(data, kern = NULL, mu_0 = NULL, lambda_0 = 1, pooled 
   incomplete <- match.arg(incomplete)
   cells <- split_by_feature(data)
   if (!is.null(cells)) {
-    return(posterior_by_feature(cells, kern, mu_0, lambda_0, pooled, df_warn, reml, incomplete))
+    return(posterior_by_feature(cells, count_cells(data), kern, mu_0, lambda_0, pooled, df_warn,
+                                reml, incomplete))
+  }
+  if (!is.null(split_by_block(data))) {
+    return(posterior_blocks(data, kern, mu_0, lambda_0, pooled, df_warn, reml, incomplete))
   }
   if (inherits(kern, "bayesomics_fit_set")) {
     stop("'kern' comes from a fit on several Features, but 'data' has no Feature column.", call. = FALSE)
+  }
+  if (inherits(kern, "bayesomics_block_kernels")) {
+    stop("no fitted kernel for this Block: 'kern' was fitted per Block but 'data' has no Block column.",
+         call. = FALSE)
   }
   prep <- prepare_data(data, incomplete = incomplete)
   posterior_mean_core(prep, kern = kern, mu_0 = mu_0, lambda_0 = lambda_0, pooled = pooled,
@@ -197,10 +219,15 @@ posterior_mean <- function(data, kern = NULL, mu_0 = NULL, lambda_0 = 1, pooled 
 #'   significant digits, with the user's column names); the exact values stay in
 #'   `positions` and in `.id`.
 display_labels <- function(positions, columns, digits = 4) {
-  inputs <- setdiff(names(positions), c(".id", "label"))
-  if (!length(inputs)) return(stats::setNames(rep("constant", nrow(positions)), positions$.id))
+  inputs <- position_inputs(positions)
+  if (!length(inputs)) {
+    lab <- if ("block" %in% names(positions)) positions$block else rep("constant", nrow(positions))
+    return(stats::setNames(lab, positions$.id))
+  }
   parts <- lapply(inputs, function(i) paste0(columns[[i]], "=", signif(positions[[i]], digits)))
-  stats::setNames(do.call(paste, c(parts, sep = ", ")), positions$.id)
+  lab <- do.call(paste, c(parts, sep = ", "))
+  if ("block" %in% names(positions)) lab <- block_id(positions$block, lab)
+  stats::setNames(lab, positions$.id)
 }
 
 #' Print a BayesOmics Posterior Object
@@ -219,7 +246,8 @@ display_labels <- function(positions, columns, digits = 4) {
 #' @export
 print.bayesomics_posterior <- function(x, digits = 3, max_positions = 10, ...) {
   what <- paste(c(if (!is.null(x$feature)) paste0("Feature ", x$feature),
-                  if (!is.null(x$block)) paste0("Block ", x$block)), collapse = ", ")
+                  if (!is.null(x$block)) paste0("Block ", x$block),
+                  if (!is.null(x$blocks)) paste0(length(x$blocks), " Blocks")), collapse = ", ")
   cat(sprintf("<BayesOmics posterior>%s %d group(s), %d position(s), %d kernel matrix/matrices\n",
               if (nzchar(what)) paste0(" ", what, ":") else "", length(x$groups),
               nrow(x$positions), length(x$kernels)))
@@ -230,7 +258,7 @@ print.bayesomics_posterior <- function(x, digits = 3, max_positions = 10, ...) {
     labels <- display_labels(x$positions, x$columns, digits = 4)[match(shown, x$positions$.id)]
     sigmak <- get_sigmak(entry, x$kernels)[shown, shown, drop = FALSE]
     dimnames(sigmak) <- list(labels, labels)
-    cat(sprintf("\n-- Group %s (%d position(s), %d replicate(s)) --\n", g, length(ids), entry$n_obs))
+    cat(sprintf("\n-- Group %s (%d position(s), %s replicate(s)) --\n", g, length(ids), fmt_replicates(entry$n_obs)))
     cat("Posterior mean:\n")
     print(round(stats::setNames(entry$muk[shown], labels), digits))
     cat("Posterior covariance:\n")
@@ -239,6 +267,7 @@ print.bayesomics_posterior <- function(x, digits = 3, max_positions = 10, ...) {
       cat(sprintf("... %d more position(s) not shown\n", length(ids) - length(shown)))
     }
   }
+  if (!is.null(x$log)) cat("\n", log_line(x$log, "post"), sep = "")
   invisible(x)
 }
 

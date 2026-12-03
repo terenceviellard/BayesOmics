@@ -28,8 +28,9 @@ sample_posterior <- function(results, n = 500) {
     stop("'n' must be a positive integer.", call. = FALSE)
   }
   pos    <- results$positions
-  inputs <- setdiff(names(pos), c(".id", "label"))
+  inputs <- position_inputs(pos)
   user   <- vapply(inputs, function(i) results$columns[[i]], character(1))
+  has_block <- "block" %in% names(pos)
 
   one_group <- function(g) {
     entry <- results$groups[[g]]
@@ -37,6 +38,8 @@ sample_posterior <- function(results, n = 500) {
     idx   <- match(names(entry$muk), pos$.id)
     d     <- length(idx)
     out   <- data.frame(Group = rep(g, n * d), stringsAsFactors = FALSE)
+    if (has_block) out <- cbind(stats::setNames(data.frame(rep(pos$block[idx], each = n), stringsAsFactors = FALSE),
+                                                results$columns[["block"]]), out)
     for (k in seq_along(inputs)) out[[user[k]]] <- rep(pos[[inputs[k]]][idx], each = n)
     out$Iter <- rep(seq_len(n), times = d)
     out$Draw <- as.vector(mat)
