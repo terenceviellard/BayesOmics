@@ -22,8 +22,9 @@ make_data <- function(nb_id = 5, nb_group = 2, nb_sample = 1, seed = 42) {
 # -- Posteriors ---------------------------------------------------------------
 
 make_posteriors <- function(nb_id = 5, nb_group = 2, seed = 42) {
+  # One analysis (the Feature loop has its own tests): the posterior of the single Feature.
   data <- make_data(nb_id = nb_id, nb_group = nb_group, seed = seed)
-  posterior_mean(data, make_kernel())
+  posterior_mean(data, make_kernel())[[1]]
 }
 
 # -- sample_distrib (for plot_distrib) ----------------------------------------

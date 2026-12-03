@@ -66,7 +66,7 @@ test_that("resolve_position: errors list the candidates", {
 test_that("resolve_position: a univariate table refuses an explicit position", {
   d <- prepare_plot_draws(data.frame(Group = rep(c("A", "B"), each = 20), Iter = rep(1:20, 2), Draw = rnorm(40)))
   expect_identical(resolve_position(d)$label, "constant")
-  expect_error(resolve_position(d, 1), "no input column")
+  expect_error(resolve_position(d, 1), "no input or Block column")
 })
 
 test_that("a non-integer input value is matched numerically", {
@@ -295,7 +295,7 @@ test_that("plot_posterior_mean: works for many groups (palette extends)", {
 test_that("end to end: simu_db -> posterior_mean -> sample_posterior -> plots, selecting by input value", {
   set.seed(5)
   data <- simu_db(nb_position = 6, nb_group = 3, nb_sample = 4)
-  post <- posterior_mean(data, make_kernel() + keRnel::white_noise_kernel(noise = 0.5))
+  post <- posterior_mean(data, make_kernel() + keRnel::white_noise_kernel(noise = 0.5))[[1]]
   dr <- sample_posterior(post, 100)
   v <- sort(unique(dr$Input))[3]
   expect_s3_class(plot_distrib(dr, position = v), "bayesomics_plots")

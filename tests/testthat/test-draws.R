@@ -8,7 +8,8 @@ make_post <- function(p = 4, groups = c("A", "B"), seed = 1, feature = FALSE, in
   d$Output <- rnorm(nrow(d), mean = ifelse(d$Group == groups[1], 0, 3))
   names(d)[names(d) == "Input"] <- input_name
   if (feature) d$Feature <- "f1"
-  posterior_mean(d, kern_d())
+  r <- posterior_mean(d, kern_d())
+  if (feature) r[["f1"]] else r
 }
 
 # -- sample_posterior -------------------------------------------------------------

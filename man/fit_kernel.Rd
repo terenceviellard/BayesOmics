@@ -61,7 +61,10 @@ freedom when \code{reml = TRUE}). Default 8.}
 its group; \code{"drop"} removes those replicates.}
 }
 \value{
-With \code{kern = NULL}, a diagonal kernel (or, with \code{pooled = FALSE}, a
+With a \code{Feature} column, an object of class \code{bayesomics_fit_set}: one of
+the results below per Feature, with \code{$table} and \code{$log} (see
+\code{\link{print.bayesomics_fit_set}}). Otherwise, with \code{kern = NULL}, a diagonal
+kernel (or, with \code{pooled = FALSE}, a
 named list of them). Otherwise the fitted kernel (or a named list when
 \code{pooled = FALSE}) with attributes \code{convergence} (0 = success) and
 \code{value} (the final negative log-likelihood), and \code{trace} / \code{optim} when
@@ -78,8 +81,15 @@ nor \eqn{\lambda_0}. The result can be passed to \code{\link{posterior_mean}}:
 }
 \details{
 Column names are not case-sensitive; see \code{\link{posterior_mean}} for the
-expected columns. A \code{Feature} column may be present but must have a single value
-here. Noise is part of the kernel (e.g. \code{+ keRnel::white_noise_kernel()}).
+expected columns. With a \code{Feature} column the kernel is fitted separately for every
+Feature (an independent analysis each, even with a single Feature) and the result is
+indexed by Feature: \code{fit[["gene1"]]} is the kernel of one Feature, \code{fit$table}
+the fitted hyperparameters (one row per Feature, one column per hyperparameter, and a
+\code{Group} column when \code{pooled = FALSE}) and \code{fit$log} the errors and
+warnings met (a Feature that fails is logged and the others are still fitted). The
+whole result can be given to \code{\link{posterior_mean}} as \code{kern}. \code{mu_0}
+must then be \code{NULL} or one number. Noise is part of the kernel
+(e.g. \code{+ keRnel::white_noise_kernel()}).
 The construction values of \code{kern} (for example \code{se_kernel(length_scale = 2)})
 are the starting point of the optimisation.
 }
@@ -87,8 +97,9 @@ are the starting point of the optimisation.
 data <- simu_db_kernel(nb_position = 8, nb_group = 2, nb_sample = 6)
 kern <- keRnel::variance_kernel(variance = 1) * keRnel::se_kernel(length_scale = 1) +
   keRnel::white_noise_kernel(noise = 1)
-fit <- fit_kernel(data, kern)
-attr(fit, "convergence")
+fit <- fit_kernel(data, kern)  # `data` has a Feature column: one fit per Feature
+fit                            # fitted hyperparameters, one row per Feature
+fit$log
 posterior_mean(data, kern = fit)
 
 # REML, one kernel per group, and the optimiser's own output:

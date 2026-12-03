@@ -143,7 +143,9 @@ evaluate_sample_metric.sliced_wasserstein_metric <- function(metric, draws1, dra
 #' @param metric A \code{sample_metric} object, e.g. \code{\link{energy_metric}()},
 #'   \code{\link{mmd_metric}()}, \code{\link{sliced_wasserstein_metric}()}.
 #'
-#' @return A square, symmetric matrix of metric values, one row/column per group, diagonal 0.
+#' @return A square, symmetric matrix of metric values, one row/column per group, diagonal 0;
+#'   with a \code{Feature} column in \code{draws}, a list of such matrices named by Feature,
+#'   with \code{$log} (see \code{\link{print.bayesomics_diff_set}}).
 #' @export
 #'
 #' @examples
@@ -153,6 +155,15 @@ evaluate_sample_metric.sliced_wasserstein_metric <- function(metric, draws1, dra
 #' draws <- sample_posterior(posterior, n = 300)
 #' compute_group_diff_samples(draws, energy_metric())
 compute_group_diff_samples <- function(draws, metric) {
+  by_feature <- split_draws_by_feature(draws)
+  if (!is.null(by_feature)) {
+    return(over_features(by_feature, function(d) compute_group_diff_samples_one(d, metric), "bayesomics_diff_set"))
+  }
+  compute_group_diff_samples_one(draws, metric)
+}
+
+#' @noRd
+compute_group_diff_samples_one <- function(draws, metric) {
   if (!all(c("Group", "Iter", "Draw") %in% names(draws))) {
     stop("The following columns are missing: ",
          paste(setdiff(c("Group", "Iter", "Draw"), names(draws)), collapse = ", "),

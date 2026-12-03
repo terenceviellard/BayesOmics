@@ -413,7 +413,11 @@ evaluate_metric.significant_fraction_metric <- function(metric, mu1, mu2, Sigma1
 #' @param max_dim_warn Emit the same warning if the number of positions \eqn{d}
 #'   exceeds this. Defaults to \code{500}.
 #'
-#' @return A square matrix of metric values, one row/column per group. The
+#' @return With a \code{Feature} column in the data (a set of posteriors), a list named by
+#'   Feature of the matrices described next, with \code{$log} (see
+#'   \code{\link{print.bayesomics_diff_set}}); a group absent from a Feature gives \code{NA}
+#'   in its row and column. Otherwise, a square matrix of metric values, one row/column per
+#'   group. The
 #'   diagonal is each group's self-comparison value (computed via
 #'   \code{evaluate_metric}, so it is \code{1} for \code{\link{ovl_metric}}
 #'   and \code{0} for distance-like metrics, without special-casing). For
@@ -427,6 +431,13 @@ evaluate_metric.significant_fraction_metric <- function(metric, mu1, mu2, Sigma1
 #' posterior <- posterior_mean(data, kern)
 #' compute_group_diff(posterior, mahalanobis_metric())
 compute_group_diff <- function(results, metric, max_groups_warn = 50, max_dim_warn = 500) {
+  if (inherits(results, "bayesomics_posterior_set")) {
+    if (!inherits(metric, "distance_metric")) {
+      stop("'metric' must be a distance_metric object (e.g. wasserstein_metric(), kl_metric(), ovl_metric()).",
+           call. = FALSE)
+    }
+    return(compare_posterior_set(results, function(p) compute_group_diff(p, metric, max_groups_warn, max_dim_warn)))
+  }
   if (!is.list(results) || !all(c("kernels", "groups") %in% names(results))) {
     stop("'results' must be the object returned by posterior_mean().", call. = FALSE)
   }
@@ -539,7 +550,9 @@ compute_group_diff <- function(results, metric, max_groups_warn = 50, max_dim_wa
 #' @param ... Forwarded to \code{\link{compute_group_diff}} (e.g.
 #'   \code{max_groups_warn}, \code{max_dim_warn}).
 #'
-#' @return A \code{group_diff_result} object: the same matrix
+#' @return With a \code{Feature} column in the data, a list named by Feature of the matrices
+#'   described next, with the metric label and \code{$log} (see
+#'   \code{\link{print.bayesomics_diff_set}}). Otherwise, a \code{group_diff_result} object: the same matrix
 #'   \code{\link{compute_group_diff}} returns (still usable as a plain
 #'   matrix, e.g. \code{result["g1", "g2"]}), with an extra
 #'   \code{"metric_label"} attribute and its own \code{print} method.
@@ -552,6 +565,15 @@ compute_group_diff <- function(results, metric, max_groups_warn = 50, max_dim_wa
 #' group_diff(posterior)                    # normalised Wasserstein distance
 #' group_diff(posterior, kl_metric())       # explicit metric
 group_diff <- function(results, metric = NULL, ...) {
+  if (inherits(results, "bayesomics_posterior_set")) {
+    if (is.null(metric)) {
+      metric <- normalised_metric(wasserstein_metric(), power = 0.5)
+    } else if (!inherits(metric, "distance_metric")) {
+      stop("'metric' must be NULL or a distance_metric object (e.g. wasserstein_metric(), kl_metric(), ovl_metric()).",
+           call. = FALSE)
+    }
+    return(compare_posterior_set(results, function(p) compute_group_diff(p, metric, ...), .metric_label(metric)))
+  }
   if (!is.list(results) || !all(c("kernels", "groups") %in% names(results)) || length(results$groups) == 0) {
     stop("'results' must be the object returned by posterior_mean().", call. = FALSE)
   }

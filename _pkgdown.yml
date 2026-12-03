@@ -36,15 +36,14 @@ reference:
   - title: Fit the kernel
     contents:
       - fit_kernel
-      - fit_block_posterior
+      - print.bayesomics_fit_set
 
   - title: Posterior
     contents:
       - posterior_mean
       - sample_posterior
-      - get_muk_block
-      - get_sigmak_block
       - print.bayesomics_posterior
+      - print.bayesomics_posterior_set
 
   - title: Differential analysis
     contents:
@@ -53,6 +52,7 @@ reference:
       - compute_group_diff_samples
       - compute_multi_diff
       - print.group_diff_result
+      - print.bayesomics_diff_set
 
   - title: Distance metrics
     contents:
@@ -74,17 +74,6 @@ reference:
       - evaluate_metric
       - evaluate_sample_metric
       - is_symmetric_metric
-
-  - title: Block-diagonal partitioning
-    contents:
-      - partition_by_id
-      - partition_by_range
-      - partition_dbscan
-      - partition_dense
-      - partition_diagonal
-      - partition_from_annotation
-      - resolve_partition
-      - as_block_diag_matrix
 
   - title: Plots
     contents:

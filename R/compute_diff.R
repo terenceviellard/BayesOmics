@@ -13,7 +13,8 @@
 #' \code{\link{sample_posterior}}), so the row order of \code{draws} does not matter.
 #'
 #' @param draws A data frame from \code{\link{sample_posterior}}, with columns
-#'   \code{Group}, \code{Iter}, \code{Draw} and the input columns (if any).
+#'   \code{Group}, \code{Iter}, \code{Draw} and the input columns (if any). With a
+#'   \code{Feature} column every Feature is analysed on its own.
 #'
 #' @return A list with elements:
 #'   \describe{
@@ -23,6 +24,8 @@
 #'     \item{\code{Diff_mean}}{A tibble with the input columns (if any), \code{Group}
 #'       and \code{Mean}, the posterior mean of each (position, group) pair.}
 #'   }
+#'   With a \code{Feature} column in \code{draws}, a list named by Feature with one such
+#'   list per Feature, and \code{$log} (see \code{\link{print.bayesomics_diff_set}}).
 #' @export
 #'
 #' @examples
@@ -33,6 +36,13 @@
 #' multi_diff <- compute_multi_diff(draws)
 #' multi_diff$Diff_proba
 compute_multi_diff <- function(draws) {
+  by_feature <- split_draws_by_feature(draws)
+  if (!is.null(by_feature)) return(over_features(by_feature, compute_multi_diff_one, "bayesomics_diff_set"))
+  compute_multi_diff_one(draws)
+}
+
+#' @noRd
+compute_multi_diff_one <- function(draws) {
   groups <- sort(unique(draws$Group))
   if (!all(c("Group", "Iter", "Draw") %in% names(draws))) {
     stop("The following columns are missing: ",
@@ -52,7 +62,7 @@ compute_multi_diff <- function(draws) {
                    Cumul_proba = cumsum(proba))
   })
 
-  keys <- c(intersect(names(draws), "Feature"), draws_input_cols(draws), "Group")
+  keys <- c(intersect(names(draws), "Feature"), draws_block_col(draws), draws_input_cols(draws), "Group")
   Diff_mean <- draws %>%
     dplyr::group_by(dplyr::across(dplyr::all_of(keys))) %>%
     dplyr::summarise(Mean = mean(.data$Draw), .groups = "drop")

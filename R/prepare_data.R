@@ -141,3 +141,12 @@ prepare_data <- function(data, incomplete = c("error", "drop")) {
   list(data = x[c("group", "sample", "output", ".id")], positions = positions, columns = cols,
        feature = feature, block = block, dropped = dropped)
 }
+
+## Natural sort: compares the final numeric suffix as a NUMBER rather than character by
+## character -- plain sort() would place "Input_10" before "Input_2".
+#' @noRd
+natural_sort <- function(x) {
+  suffix_num <- suppressWarnings(as.numeric(sub("^.*?([0-9]+)$", "\\1", x)))
+  prefix <- sub("[0-9]+$", "", x)
+  x[order(prefix, ifelse(is.na(suffix_num), Inf, suffix_num), x)]
+}

@@ -14,7 +14,9 @@ compute_group_diff_samples(draws, metric)
 \code{\link{mmd_metric}()}, \code{\link{sliced_wasserstein_metric}()}.}
 }
 \value{
-A square, symmetric matrix of metric values, one row/column per group, diagonal 0.
+A square, symmetric matrix of metric values, one row/column per group, diagonal 0;
+with a \code{Feature} column in \code{draws}, a list of such matrices named by Feature,
+with \code{$log} (see \code{\link{print.bayesomics_diff_set}}).
 }
 \description{
 The draw-based counterpart to \code{\link{compute_group_diff}}: for every

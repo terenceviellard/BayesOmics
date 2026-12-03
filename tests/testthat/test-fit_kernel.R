@@ -61,7 +61,7 @@ test_that("the fitted kernel recovers the generating hyperparameters (replicated
   d <- simu_db_kernel(nb_position = 8, nb_group = 3, nb_sample = 30, kernel = keRnel::variance_kernel(variance = 4) *
                         keRnel::se_kernel(length_scale = 3), var_sample = 0.5, diff_group = 0,
                       range_input = c(0, 20), mu_0 = 0)
-  fit <- fit_kernel(d, se_noise_kern(), reml = TRUE)
+  fit <- fit_kernel(d, se_noise_kern(), reml = TRUE)[[1]]
   expect_equal(hp(fit)[1] * 0 + sum(hp(fit)[c(1, 3)]), 4.5, tolerance = 0.5)  # signal + noise variance
 })
 

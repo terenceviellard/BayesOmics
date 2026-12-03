@@ -16,7 +16,9 @@ normalised Wasserstein distance.}
 \code{max_groups_warn}, \code{max_dim_warn}).}
 }
 \value{
-A \code{group_diff_result} object: the same matrix
+With a \code{Feature} column in the data, a list named by Feature of the matrices
+described next, with the metric label and \code{$log} (see
+\code{\link{print.bayesomics_diff_set}}). Otherwise, a \code{group_diff_result} object: the same matrix
 \code{\link{compute_group_diff}} returns (still usable as a plain
 matrix, e.g. \code{result["g1", "g2"]}), with an extra
 \code{"metric_label"} attribute and its own \code{print} method.

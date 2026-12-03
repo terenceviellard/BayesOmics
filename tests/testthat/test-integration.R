@@ -6,8 +6,8 @@ kern_i <- function() make_kernel() + keRnel::white_noise_kernel(noise = 0.5)
 test_that("full pipeline runs without error and gives draws in the Iter/Draw format", {
   set.seed(1)
   data <- simu_db(nb_position = 5, nb_group = 2, nb_sample = 3)
-  fit  <- fit_kernel(data, kern_i())
-  res  <- posterior_mean(data, fit)
+  fit  <- fit_kernel(data, kern_i())[[1]]
+  res  <- posterior_mean(data, fit)[[1]]
   long <- sample_posterior(res, 200)
   expect_s3_class(long, "data.frame")
   expect_named(long, c("Feature", "Group", "Input", "Iter", "Draw"))
@@ -21,7 +21,7 @@ test_that("group_diff and compute_multi_diff work on the pipeline's output", {
   expect_equal(dim(gd), c(3, 3))
   expect_equal(unname(diag(gd)), c(0, 0, 0))
   expect_equal(unclass(gd), t(unclass(gd)), ignore_attr = TRUE)
-  md <- compute_multi_diff(sample_posterior(res, 100))
+  md <- compute_multi_diff(sample_posterior(res, 100))[["Feature_1"]]
   expect_equal(nrow(md$Diff_proba), 3 * 6)
 })
 
@@ -29,7 +29,7 @@ test_that("pipeline is reproducible end-to-end with set.seed", {
   run_pipeline <- function(seed) {
     set.seed(seed)
     data <- simu_db(nb_position = 5, nb_group = 2, nb_sample = 4)
-    res  <- posterior_mean(data, kern_i())
+    res  <- posterior_mean(data, kern_i())[[1]]
     sample_posterior(res, 100)
   }
   expect_equal(run_pipeline(7), run_pipeline(7))
@@ -38,7 +38,7 @@ test_that("pipeline is reproducible end-to-end with set.seed", {
 test_that("pipeline handles nb_sample > 1 correctly in posterior", {
   set.seed(10)
   data <- simu_db(nb_position = 6, nb_group = 2, nb_sample = 5)
-  res  <- posterior_mean(data, kern_i())
+  res  <- posterior_mean(data, kern_i())[[1]]
   long <- sample_posterior(res, 100)
   expect_equal(length(unique(long$Input)), 6)
 })
@@ -47,7 +47,7 @@ test_that("the fitted kernel has a lower negative log-likelihood than the starti
   set.seed(42)
   data <- simu_db_kernel(nb_position = 10, nb_group = 2, nb_sample = 8, kernel = make_kernel(c(2, 3)))
   k0  <- make_kernel(c(0.1, 0.1)) + keRnel::white_noise_kernel(noise = 0.1)
-  fit <- fit_kernel(data, k0)
+  fit <- fit_kernel(data, k0)[[1]]
   ld  <- build_likelihood_data(prepare_data(data))
   expect_lt(neg_loglik(keRnel::get_free_params(fit), fit, ld), neg_loglik(keRnel::get_free_params(k0), k0, ld))
 })
@@ -56,7 +56,7 @@ test_that("group_diff works end-to-end on simu_db_kernel() output (shared kernel
   set.seed(5)
   kern <- make_kernel()
   data <- simu_db_kernel(nb_position = 5, nb_group = 3, nb_sample = 4, kernel = kern)
-  res  <- posterior_mean(data, kern + keRnel::white_noise_kernel(noise = 0.5))
+  res  <- posterior_mean(data, kern + keRnel::white_noise_kernel(noise = 0.5))[[1]]
   expect_length(res$kernels, 1)
   mat <- group_diff(res)
   expect_equal(dim(mat), c(3, 3))

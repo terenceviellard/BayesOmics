@@ -8,7 +8,8 @@ compute_multi_diff(draws)
 }
 \arguments{
 \item{draws}{A data frame from \code{\link{sample_posterior}}, with columns
-\code{Group}, \code{Iter}, \code{Draw} and the input columns (if any).}
+\code{Group}, \code{Iter}, \code{Draw} and the input columns (if any). With a
+\code{Feature} column every Feature is analysed on its own.}
 }
 \value{
 A list with elements:
@@ -19,6 +20,8 @@ probability mass at that count) and \code{Cumul_proba} (its cumulative sum).}
 \item{\code{Diff_mean}}{A tibble with the input columns (if any), \code{Group}
 and \code{Mean}, the posterior mean of each (position, group) pair.}
 }
+With a \code{Feature} column in \code{draws}, a list named by Feature with one such
+list per Feature, and \code{$log} (see \code{\link{print.bayesomics_diff_set}}).
 }
 \description{
 For every pair of groups present in \code{draws}, computes the empirical distribution

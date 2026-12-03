@@ -292,7 +292,7 @@ test_that("marginal_metric forwards is_symmetric_metric to its base", {
 test_that("marginal overlap resists the collapse of the joint metrics as positions increase", {
   set.seed(42)
   data <- simu_db(nb_position = 10, nb_group = 2, nb_sample = 5, diff_group = 3)
-  posterior <- posterior_mean(data, keRnel::variance_kernel(variance = 1) * keRnel::se_kernel(length_scale = 1))
+  posterior <- posterior_mean(data, keRnel::variance_kernel(variance = 1) * keRnel::se_kernel(length_scale = 1))[[1]]
   marginal <- compute_group_diff(posterior, marginal_metric(ovl_metric()))["1", "2"]
   expect_true(marginal > 0 && marginal <= 1)
 })
