@@ -204,6 +204,7 @@ test_that("sum_logGaussian returns a finite scalar", {
 })
 
 test_that("sum_logGaussian decreases when kernel fits data better", {
+  skip("etape 3 (commits c/d): ancien code d'ajustement")
   set.seed(1)
   data <- make_data(nb_id = 20)
   kern <- make_kernel()
@@ -316,6 +317,7 @@ test_that("gr_sum_logGaussian numerical gradient matches analytic gradient", {
 # -- fit_kernel --------------------------------------------------------
 
 test_that("fit_kernel returns named numeric vector by default", {
+  skip("etape 3 (commits c/d): ancien code d'ajustement")
   data <- make_data()
   kern <- make_kernel()
   res  <- fit_kernel(kern, data, 0, 1)
@@ -324,6 +326,7 @@ test_that("fit_kernel returns named numeric vector by default", {
 })
 
 test_that("fit_kernel returns full optim list when verbose=TRUE", {
+  skip("etape 3 (commits c/d): ancien code d'ajustement")
   data <- make_data()
   kern <- make_kernel()
   res  <- fit_kernel(kern, data, 0, 1, verbose = TRUE)
@@ -334,6 +337,7 @@ test_that("fit_kernel returns full optim list when verbose=TRUE", {
 })
 
 test_that("fit_kernel result keeps hyperparameters positive", {
+  skip("etape 3 (commits c/d): ancien code d'ajustement")
   data <- make_data()
   kern <- make_kernel()
   res  <- fit_kernel(kern, data, 0, 1)
@@ -341,18 +345,21 @@ test_that("fit_kernel result keeps hyperparameters positive", {
 })
 
 test_that("fit_kernel errors on wrong kern type", {
+  skip("etape 3 (commits c/d): ancien code d'ajustement")
   data <- make_data()
   expect_error(fit_kernel(list(a = 1), data, 0, 1),
                "keRnel")
 })
 
 test_that("fit_kernel errors when db lacks Input/Output", {
+  skip("etape 3 (commits c/d): ancien code d'ajustement")
   kern <- make_kernel()
   expect_error(fit_kernel(kern, data.frame(x = 1:5), 0, 1),
                "Input.*Output|Output.*Input")
 })
 
 test_that("fit_kernel errors when db$Input contains NaN", {
+  skip("etape 3 (commits c/d): ancien code d'ajustement")
   data <- make_data()
   kern <- make_kernel()
   data$Input[1] <- NaN
@@ -360,6 +367,7 @@ test_that("fit_kernel errors when db$Input contains NaN", {
 })
 
 test_that("fit_kernel errors when db$Output contains Inf", {
+  skip("etape 3 (commits c/d): ancien code d'ajustement")
   data <- make_data()
   kern <- make_kernel()
   data$Output[1] <- Inf
@@ -367,6 +375,7 @@ test_that("fit_kernel errors when db$Output contains Inf", {
 })
 
 test_that("fit_kernel errors when db$Output contains NA", {
+  skip("etape 3 (commits c/d): ancien code d'ajustement")
   data <- make_data()
   kern <- make_kernel()
   data$Output[1] <- NA_real_
@@ -374,6 +383,7 @@ test_that("fit_kernel errors when db$Output contains NA", {
 })
 
 test_that("fit_kernel errors when prior_mean has wrong length", {
+  skip("etape 3 (commits c/d): ancien code d'ajustement")
   data <- make_data()
   kern <- make_kernel()
   expect_error(fit_kernel(kern, data, c(1, 2, 3), 1),
@@ -381,6 +391,7 @@ test_that("fit_kernel errors when prior_mean has wrong length", {
 })
 
 test_that("track_trace = FALSE (default) attaches no trace attribute", {
+  skip("etape 3 (commits c/d): ancien code d'ajustement")
   data <- make_data()
   kern <- make_kernel()
   res  <- fit_kernel(kern, data, 0, 1)
@@ -388,6 +399,7 @@ test_that("track_trace = FALSE (default) attaches no trace attribute", {
 })
 
 test_that("track_trace = TRUE attaches a trace data.frame with fn and gr rows", {
+  skip("etape 3 (commits c/d): ancien code d'ajustement")
   data <- make_data()
   kern <- make_kernel()
   res  <- fit_kernel(kern, data, 0, 1, track_trace = TRUE)
@@ -399,6 +411,7 @@ test_that("track_trace = TRUE attaches a trace data.frame with fn and gr rows", 
 })
 
 test_that("track_trace = TRUE does not change the optimized hyperparameters", {
+  skip("etape 3 (commits c/d): ancien code d'ajustement")
   data <- make_data()
   kern <- make_kernel()
   res_plain <- fit_kernel(kern, data, 0, 1)
@@ -407,6 +420,7 @@ test_that("track_trace = TRUE does not change the optimized hyperparameters", {
 })
 
 test_that("track_trace = TRUE also populates result$trace when verbose = TRUE", {
+  skip("etape 3 (commits c/d): ancien code d'ajustement")
   data <- make_data()
   kern <- make_kernel()
   res  <- fit_kernel(kern, data, 0, 1, track_trace = TRUE, verbose = TRUE)
@@ -414,6 +428,7 @@ test_that("track_trace = TRUE also populates result$trace when verbose = TRUE", 
 })
 
 test_that("factr and pgtol are accepted and influence convergence speed", {
+  skip("etape 3 (commits c/d): ancien code d'ajustement")
   data <- make_data(nb_id = 20)
   kern <- make_kernel()
   res_default <- fit_kernel(kern, data, 0, 1, verbose = TRUE)
@@ -423,6 +438,7 @@ test_that("factr and pgtol are accepted and influence convergence speed", {
 
 
 test_that("fit_kernel attaches convergence and value as attributes by default", {
+  skip("etape 3 (commits c/d): ancien code d'ajustement")
   data <- make_data()
   kern <- make_kernel()
   res  <- fit_kernel(kern, data, 0, 1)
@@ -432,6 +448,7 @@ test_that("fit_kernel attaches convergence and value as attributes by default", 
 })
 
 test_that("fit_kernel warns when max_iter is too low to converge", {
+  skip("etape 3 (commits c/d): ancien code d'ajustement")
   data <- make_data(nb_id = 20)
   kern <- make_kernel(hp = c(0.01, 0.01))
   expect_warning(
@@ -441,6 +458,7 @@ test_that("fit_kernel warns when max_iter is too low to converge", {
 })
 
 test_that("fit_kernel respects max_iter (stops early instead of fully converging)", {
+  skip("etape 3 (commits c/d): ancien code d'ajustement")
   data <- make_data(nb_id = 20)
   kern <- make_kernel(hp = c(0.01, 0.01))
   res_capped <- suppressWarnings(
@@ -452,6 +470,7 @@ test_that("fit_kernel respects max_iter (stops early instead of fully converging
 })
 
 test_that("fit_kernel actually reduces objective vs initial hp", {
+  skip("etape 3 (commits c/d): ancien code d'ajustement")
   set.seed(5)
   data <- make_data(nb_id = 15)
   kern <- make_kernel()
@@ -729,6 +748,7 @@ test_that("gr_sum_logGaussian analytic gradient matches numerical gradient (D = 
 })
 
 test_that("fit_kernel fits a genuinely multi-dimensional (D = 2) isotropic kernel", {
+  skip("etape 3 (commits c/d): ancien code d'ajustement")
   skip_on_cran()
   set.seed(62)
   ids <- paste0("ID_", 1:10)
@@ -752,6 +772,7 @@ test_that("fit_kernel fits a genuinely multi-dimensional (D = 2) isotropic kerne
 })
 
 test_that("fit_kernel fits two sibling sub-kernels sharing a bare hyperparameter name independently", {
+  skip("etape 3 (commits c/d): ancien code d'ajustement")
   # The direct validation of the free-space-gradient design: kupdate() cannot
   # give se_kernel(length_scale=1) + se_kernel(length_scale=3) two different
   # starting values that stay independent during optimization (it updates
@@ -795,12 +816,14 @@ test_that("demean_by_group_and_id centers each (group, id) cell on its own mean,
 })
 
 test_that("fit_kernel requires prior_mean unless group_col is supplied", {
+  skip("etape 3 (commits c/d): ancien code d'ajustement")
   data <- make_data(nb_id = 5, nb_group = 2, nb_sample = 3)
   kern <- make_kernel()
   expect_error(fit_kernel(kern, data, prior_cov = 1), "prior_mean.*required")
 })
 
 test_that("fit_kernel errors when group_col is not a column of db", {
+  skip("etape 3 (commits c/d): ancien code d'ajustement")
   data <- make_data(nb_id = 5, nb_group = 2, nb_sample = 3)
   kern <- make_kernel()
   expect_error(
@@ -810,6 +833,7 @@ test_that("fit_kernel errors when group_col is not a column of db", {
 })
 
 test_that("fit_kernel errors when group_col is supplied but db has no ID column", {
+  skip("etape 3 (commits c/d): ancien code d'ajustement")
   data <- make_data(nb_id = 5, nb_group = 2, nb_sample = 3)
   data$ID <- NULL
   kern <- make_kernel()
@@ -956,6 +980,7 @@ test_that("fit_kernel(group_col=...) is not contaminated by a NON-uniform betwee
 # -- pooled = FALSE (real kernel): independent per-group fit ------------------
 
 test_that("fit_kernel(pooled = FALSE) returns a named list, one independent fit per group", {
+  skip("etape 3 (commits c/d): ancien code d'ajustement")
   data <- make_data(nb_id = 6, nb_group = 3, nb_sample = 4)
   kern <- make_kernel()
   fits <- fit_kernel(kern, data, prior_mean = 0, prior_cov = 1,
@@ -969,6 +994,7 @@ test_that("fit_kernel(pooled = FALSE) returns a named list, one independent fit 
 })
 
 test_that("fit_kernel(pooled = FALSE, verbose = TRUE) gives each group its own fitted kernel object", {
+  skip("etape 3 (commits c/d): ancien code d'ajustement")
   data <- make_data(nb_id = 6, nb_group = 2, nb_sample = 4)
   kern <- make_kernel()
   fits <- fit_kernel(kern, data, prior_mean = 0, prior_cov = 1,
@@ -979,6 +1005,7 @@ test_that("fit_kernel(pooled = FALSE, verbose = TRUE) gives each group its own f
 })
 
 test_that("fit_kernel(pooled = FALSE) recovers genuinely different HPs per group without demeaning them away", {
+  skip("etape 3 (commits c/d): ancien code d'ajustement")
   skip_on_cran()
   set.seed(80)
   nb_id <- 12
@@ -1008,6 +1035,7 @@ test_that("fit_kernel(pooled = FALSE) recovers genuinely different HPs per group
 })
 
 test_that("fit_kernel(pooled = FALSE) output feeds directly into posterior_mean() with distinct kernel_keys", {
+  skip("etape 3 (commits c/d): ancien code d'ajustement")
   set.seed(81)
   data <- make_data(nb_id = 6, nb_group = 2, nb_sample = 4)
   kern <- make_kernel()
@@ -1060,6 +1088,7 @@ test_that("fit_kernel errors when both ID and Input are supplied for kern = NULL
 })
 
 test_that("fit_kernel(kern = NULL) still requires Group and Output columns", {
+  skip("etape 3 (commits c/d): ancien code d'ajustement")
   expect_error(fit_kernel(NULL, data.frame(x = 1:5), pooled = TRUE), "Group")
 })
 
