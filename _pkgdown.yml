@@ -104,7 +104,7 @@ articles:
     contents:
       - 04_pooled_vs_nonpooled
       - 05_multi_group
-      - 06_metric_choice
+      - 06_interpret_scores
       - 07_unequal_sample_size
   - title: Advanced
     navbar: Advanced
@@ -113,7 +113,6 @@ articles:
       - 08_kernel_choice
       - 09_multi_dim_input
       - 10_block_diagonal
-      - 11_performance
   - title: Gallery
     navbar: Gallery
     desc: The key figures at a glance, each linking to its article.

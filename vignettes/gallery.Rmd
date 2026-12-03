@@ -33,11 +33,6 @@ Click a figure to open the article where it is built and explained.
 </div>
 
 <div class="col-md-6">
-<a href="06_metric_choice.html"><img class="img-fluid" src="figures/06_metric_choice_curve.png" alt="OVL and normalised Wasserstein as the number of features grows"></a>
-<p><strong>OVL vs. Wasserstein</strong><br>Same effect, growing number of features. <a href="06_metric_choice.html">Choosing a metric</a></p>
-</div>
-
-<div class="col-md-6">
 <a href="03_real_data.html"><img class="img-fluid" src="figures/gallery_real_data.png" alt="Individual chick growth curves by diet"></a>
 <p><strong>Real data</strong><br>Chick growth by diet, reshaped into the long format. <a href="03_real_data.html">Real data</a></p>
 </div>
@@ -49,7 +44,7 @@ Click a figure to open the article where it is built and explained.
 
 <div class="col-md-6">
 <a href="10_block_diagonal.html"><img class="img-fluid" src="figures/gallery_block_sparsity.png" alt="Block-diagonal covariance matrix"></a>
-<p><strong>Block-diagonal covariance</strong><br>What splitting into blocks gives up, and gains. <a href="10_block_diagonal.html">Block-diagonal partition</a></p>
+<p><strong>Block-diagonal covariance</strong><br>What splitting into blocks gives up, and gains. <a href="10_block_diagonal.html">Several covariance structures</a></p>
 </div>
 
 </div>
