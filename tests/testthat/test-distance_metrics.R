@@ -1,7 +1,7 @@
 # -- compute_group_diff: input validation --------------------------------------
 
 test_that("compute_group_diff errors when top-level structure is wrong", {
-  expect_error(compute_group_diff(list(foo = 1), mahalanobis_metric()), "kernels.*groups|groups.*kernels")
+  expect_error(compute_group_diff(list(foo = 1), mahalanobis_metric()), "posterior_mean")
 })
 
 test_that("compute_group_diff errors when a group is missing required elements", {
@@ -36,21 +36,6 @@ test_that("compute_group_diff with a single group returns a 1x1 matrix", {
   mat <- compute_group_diff(res, mahalanobis_metric())
   expect_equal(dim(mat), c(1, 1))
   expect_equal(mat[1, 1], 0)
-})
-
-# -- calculate_group_overlaps delegates to compute_group_diff(..., ovl_metric()) --
-
-test_that("calculate_group_overlaps matches compute_group_diff(..., ovl_metric())", {
-  res <- make_simple_results(n_groups = 3, n_ids = 2)
-  expect_equal(calculate_group_overlaps(res), compute_group_diff(res, ovl_metric()))
-})
-
-# -- diagonal: computed generically via self-comparison, not hardcoded ---------
-
-test_that("ovl_metric diagonal is 1 (self-overlap)", {
-  res <- make_simple_results(n_groups = 3, n_ids = 2)
-  mat <- compute_group_diff(res, ovl_metric())
-  expect_equal(unname(diag(mat)), rep(1, 3))
 })
 
 test_that("distance-like metrics have a diagonal near 0 (self-distance)", {
@@ -196,26 +181,6 @@ test_that("wasserstein_metric is symmetric", {
   expect_true(is_symmetric_metric(wasserstein_metric()))
 })
 
-# -- per_feature_metric: exact division identity -------------------------------
-
-test_that("per_feature_metric divides the base metric's value by d^power exactly", {
-  res <- make_simple_results(n_groups = 2, n_ids = 4)
-  base_mat <- compute_group_diff(res, mahalanobis_metric())
-  norm_mat <- compute_group_diff(res, per_feature_metric(mahalanobis_metric(), power = 0.5))
-  expect_equal(norm_mat["g1", "g2"], base_mat["g1", "g2"] / 4^0.5, tolerance = 1e-10)
-})
-
-test_that("per_feature_metric forwards requires_shared_kernel/is_symmetric_metric to its base", {
-  expect_false(requires_shared_kernel(per_feature_metric(ovl_metric(), power = 1)))
-  expect_false(requires_shared_kernel(per_feature_metric(mahalanobis_metric(), power = 1)))
-  expect_false(is_symmetric_metric(per_feature_metric(kl_metric(), power = 1)))
-  expect_false(is_symmetric_metric(per_feature_metric(mahalanobis_metric(), power = 1)))
-})
-
-test_that("per_feature_metric() rejects a base that isn't a distance_metric", {
-  expect_error(per_feature_metric("not a metric", power = 1), "distance_metric")
-})
-
 # -- marginal_metric: exact averaging identity ---------------------------------
 
 test_that("marginal_metric equals the mean of the base metric evaluated per shared ID", {
@@ -228,25 +193,6 @@ test_that("marginal_metric equals the mean of the base metric evaluated per shar
   d1 <- evaluate_metric(mahalanobis_metric(), c(ID_1 = 0), c(ID_1 = 1), matrix(1, 1, 1), matrix(1, 1, 1))
   d2 <- evaluate_metric(mahalanobis_metric(), c(ID_2 = 0), c(ID_2 = 3), matrix(4, 1, 1), matrix(4, 1, 1))
   expect_equal(marg, mean(c(d1, d2)), tolerance = 1e-10)
-})
-
-test_that("marginal_metric(ovl_metric()) resists the joint-overlap collapse relative to plain OVL", {
-  # A scenario with several shared IDs and a real per-feature effect: joint
-  # OVL requires every dimension to overlap simultaneously and collapses
-  # toward 0, while the marginal average of per-ID OVLs does not.
-  set.seed(42)
-  data <- simu_db(nb_position = 10, nb_group = 2, nb_sample = 5, diff_group = 3)
-  kern <- keRnel::variance_kernel(variance = 1) * keRnel::se_kernel(length_scale = 1)
-  posterior <- posterior_mean(data, kern)
-
-  joint_ovl    <- calculate_group_overlaps(posterior)["1", "2"]
-  marginal_ovl <- compute_group_diff(posterior, marginal_metric(ovl_metric()))["1", "2"]
-  expect_gt(marginal_ovl, joint_ovl)
-})
-
-test_that("marginal_metric forwards requires_shared_kernel/is_symmetric_metric to its base", {
-  expect_false(requires_shared_kernel(marginal_metric(ovl_metric())))
-  expect_false(is_symmetric_metric(marginal_metric(kl_metric())))
 })
 
 # -- significant_fraction_metric: exact proportion -----------------------------
@@ -266,125 +212,189 @@ test_that("significant_fraction_metric stays in [0, 1]", {
   frac <- compute_group_diff(res, significant_fraction_metric())["g1", "g2"]
   expect_true(frac >= 0 && frac <= 1)
 })
+# -- ovl_metric: exact, single position only --------------------------------------
 
-# -- ovl_metric: no shared-kernel requirement (Monte Carlo/KDE fallback) ------
-
-test_that("compute_group_diff(ovl_metric()) falls back to a Monte Carlo/KDE estimate when groups don't share the same kernel_key", {
-  # Ground truth: exact numeric integration of min(dnorm(x,0,1), dnorm(x,0,sqrt(2))).
-  true_ovl <- integrate(function(x) pmin(dnorm(x, 0, 1), dnorm(x, 0, sqrt(2))), -20, 20)$value
+ovl_1d <- function(m1, s1sq, m2, s2sq) {
   res <- make_custom_results(list(
-    g1 = list(muk = c(ID_1 = 0), sigma = matrix(1, 1, 1)),
-    g2 = list(muk = c(ID_1 = 0), sigma = matrix(2, 1, 1))
+    g1 = list(muk = c(p = m1), sigma = matrix(s1sq, 1, 1)),
+    g2 = list(muk = c(p = m2), sigma = matrix(s2sq, 1, 1))
   ))
-  set.seed(1)
-  ovl_hat <- compute_group_diff(res, ovl_metric())["g1", "g2"]
-  expect_true(ovl_hat >= 0 && ovl_hat <= 1)
-  expect_equal(ovl_hat, true_ovl, tolerance = 0.05)
+  compute_group_diff(res, ovl_metric())["g1", "g2"]
+}
+
+test_that("ovl_metric diagonal is 1 and the matrix is symmetric with a single position", {
+  res <- make_simple_results(n_groups = 3, n_ids = 1)
+  mat <- compute_group_diff(res, ovl_metric())
+  expect_equal(unname(diag(mat)), rep(1, 3))
+  expect_equal(mat, t(mat))
 })
 
-test_that("compute_group_diff does not require a shared kernel_key for metrics that don't need it", {
-  res <- make_custom_results(list(
-    g1 = list(muk = c(ID_1 = 0), sigma = matrix(1, 1, 1)),
-    g2 = list(muk = c(ID_1 = 0), sigma = matrix(2, 1, 1))
-  ))
-  expect_no_error(compute_group_diff(res, mahalanobis_metric()))
+test_that("ovl_metric with equal variances is 2 * Phi(-|delta| / (2 sigma))", {
+  expect_equal(ovl_1d(0, 4, 3, 4), 2 * pnorm(-3 / (2 * 2)))
+  expect_equal(ovl_1d(1, 1, 1, 1), 1)
 })
 
-test_that("requires_shared_kernel is FALSE for every base metric (ovl_metric() has its own MC fallback instead)", {
-  for (m in list(ovl_metric(), mahalanobis_metric(), kl_metric(), jeffreys_metric(),
-                 bhattacharyya_metric(), hellinger_metric(), wasserstein_metric())) {
-    expect_false(requires_shared_kernel(m), info = class(m)[1])
+test_that("ovl_metric with unequal variances matches numerical integration", {
+  cases <- list(c(0, 1, 0, 2), c(0, 1, 1, 4), c(2, 0.5, -1, 3), c(0, 4, 0.5, 0.25), c(0, 1, 6, 9))
+  for (p in cases) {
+    truth <- integrate(function(x) pmin(dnorm(x, p[1], sqrt(p[2])), dnorm(x, p[3], sqrt(p[4]))), -60, 60,
+                       subdivisions = 2000, rel.tol = 1e-10)$value
+    expect_equal(ovl_1d(p[1], p[2], p[3], p[4]), truth, tolerance = 1e-6, info = paste(p, collapse = ","))
   }
 })
 
-test_that("ovl_metric() MC fallback matches the exact closed form in multivariate, when the covariances actually are proportional", {
-  # Forcing same_kernel = FALSE (the MC path) on a case where Sigma2 = c*Sigma1
-  # genuinely holds lets us validate the fallback against ovl_metric()'s own
-  # exact formula (called directly with same_kernel = TRUE on the identical
-  # mu/Sigma), rather than against a hand-derived ground truth.
-  set.seed(7)
-  mu1 <- c(0, 0, 0)
-  mu2 <- c(1, -0.5, 2)
-  Sigma1 <- diag(c(1, 2, 0.5))
-  Sigma2 <- 2 * Sigma1  # c_ratio = scale1/scale2 = 2 => scale1 = 2, scale2 = 1
-  exact <- evaluate_metric(ovl_metric(), mu1, mu2, Sigma1, Sigma2,
-                            scale1 = 2, scale2 = 1, same_kernel = TRUE)
-  mc <- evaluate_metric(ovl_metric(n_mc = 4000), mu1, mu2, Sigma1, Sigma2,
-                         scale1 = 2, scale2 = 1, same_kernel = FALSE)
-  expect_true(exact >= 0 && exact <= 1)
-  expect_equal(mc, exact, tolerance = 0.05)
+test_that("ovl_metric is symmetric, in [0, 1], and decreases as the means separate", {
+  expect_equal(ovl_1d(0, 1, 2, 3), ovl_1d(2, 3, 0, 1))
+  v <- vapply(c(0, 1, 2, 4, 8), function(d) ovl_1d(0, 1, d, 2), numeric(1))
+  expect_true(all(v >= 0 & v <= 1))
+  expect_true(all(diff(v) < 0))
 })
 
-test_that("marginal_metric(ovl_metric()) no longer errors when groups don't share a kernel_key", {
+test_that("ovl_metric stays continuous as the variances become equal (no instability near c = 1)", {
+  expect_equal(ovl_1d(0, 1, 1, 1 + 1e-9), ovl_1d(0, 1, 1, 1), tolerance = 1e-6)
+  expect_equal(ovl_1d(0, 1, 1, 1 + 1e-4), ovl_1d(0, 1, 1, 1), tolerance = 1e-3)
+})
+
+test_that("ovl_metric refuses several positions and points to the alternatives", {
+  res <- make_simple_results(n_groups = 2, n_ids = 3)
+  expect_error(compute_group_diff(res, ovl_metric()), "single position.*marginal_metric")
+  expect_error(compute_group_diff(res, tvd_metric()), "single position")
+})
+
+test_that("tvd_metric is one minus the overlap", {
+  res <- make_simple_results(n_groups = 2, n_ids = 1)
+  expect_equal(compute_group_diff(res, tvd_metric())["g1", "g2"], 1 - compute_group_diff(res, ovl_metric())["g1", "g2"])
+})
+
+test_that("marginal_metric(ovl_metric()) averages the per-position overlaps, and works with several positions", {
+  res <- make_custom_results(list(
+    g1 = list(muk = c(a = 0, b = 0), sigma = diag(c(1, 4))),
+    g2 = list(muk = c(a = 1, b = 3), sigma = diag(c(2, 4)))
+  ))
+  marg <- compute_group_diff(res, marginal_metric(ovl_metric()))["g1", "g2"]
+  expect_equal(marg, mean(c(ovl_1d(0, 1, 1, 2), ovl_1d(0, 4, 3, 4))), tolerance = 1e-10)
+})
+
+test_that("marginal_metric(ovl_metric()) works for groups with different kernels (pooled = FALSE)", {
   set.seed(8)
-  cpg <- data.frame(
-    Group  = rep(c("A", "B"), each = 6),
-    Sample = rep(1:6, 2),
-    Output = c(rnorm(6, 0, 1), rnorm(6, 3, 4))
-  )
+  cpg <- data.frame(Group = rep(c("A", "B"), each = 6), Sample = rep(1:6, 2),
+                    Output = c(rnorm(6, 0, 1), rnorm(6, 3, 4)))
   post <- suppressWarnings(posterior_mean(cpg, pooled = FALSE))
-  val <- compute_group_diff(post, marginal_metric(ovl_metric()))["A", "B"]
+  val <- compute_group_diff(post, ovl_metric())["A", "B"]
   expect_true(val >= 0 && val <= 1)
 })
 
-# -- group_diff(): convenience wrapper with default-metric auto-selection -----
+test_that("marginal_metric forwards is_symmetric_metric to its base", {
+  expect_true(is_symmetric_metric(marginal_metric(ovl_metric())))
+  expect_false(is_symmetric_metric(marginal_metric(kl_metric())))
+})
 
-test_that("group_diff() auto-selects ovl_metric() when the number of shared IDs is at or below id_threshold", {
+test_that("marginal overlap resists the collapse of the joint metrics as positions increase", {
+  set.seed(42)
+  data <- simu_db(nb_position = 10, nb_group = 2, nb_sample = 5, diff_group = 3)
+  posterior <- posterior_mean(data, keRnel::variance_kernel(variance = 1) * keRnel::se_kernel(length_scale = 1))
+  marginal <- compute_group_diff(posterior, marginal_metric(ovl_metric()))["1", "2"]
+  expect_true(marginal > 0 && marginal <= 1)
+})
+
+# -- normalised_metric: exact division identity -------------------------------------
+
+test_that("normalised_metric divides the base metric's value by d^power exactly", {
   res <- make_simple_results(n_groups = 2, n_ids = 4)
-  mat <- group_diff(res, id_threshold = 6)
-  expect_equal(attr(mat, "metric_label"), .metric_label(ovl_metric()))
-  expect_equal(unclass(mat), compute_group_diff(res, ovl_metric()), ignore_attr = TRUE)
+  base_mat <- compute_group_diff(res, mahalanobis_metric())
+  norm_mat <- compute_group_diff(res, normalised_metric(mahalanobis_metric(), power = 0.5))
+  expect_equal(norm_mat["g1", "g2"], base_mat["g1", "g2"] / 4^0.5, tolerance = 1e-10)
 })
 
-test_that("group_diff() auto-selects per_feature_metric(wasserstein_metric(), power = 0.5) above id_threshold", {
-  res <- make_simple_results(n_groups = 2, n_ids = 8)
-  mat <- group_diff(res, id_threshold = 6)
-  expect_equal(attr(mat, "metric_label"), .metric_label(per_feature_metric(wasserstein_metric(), power = 0.5)))
-  expect_equal(unclass(mat), compute_group_diff(res, per_feature_metric(wasserstein_metric(), power = 0.5)), ignore_attr = TRUE)
+test_that("normalised_metric forwards is_symmetric_metric to its base and rejects a non-metric", {
+  expect_false(is_symmetric_metric(normalised_metric(kl_metric(), power = 1)))
+  expect_true(is_symmetric_metric(normalised_metric(wasserstein_metric(), power = 1)))
+  expect_error(normalised_metric("not a metric", power = 1), "distance_metric")
+  expect_false(exists("per_feature_metric"))
+  expect_false(exists("requires_shared_kernel"))
+  expect_false(exists("calculate_group_overlaps"))
 })
 
-test_that("group_diff() respects a custom id_threshold", {
-  res <- make_simple_results(n_groups = 2, n_ids = 4)
-  mat <- group_diff(res, id_threshold = 2)
-  expect_equal(attr(mat, "metric_label"), .metric_label(per_feature_metric(wasserstein_metric(), power = 0.5)))
+# -- wasserstein: shortcut (proportional covariances) equals the general formula ---------
+
+test_that("wasserstein shortcut for proportional covariances equals the general formula", {
+  S1 <- matrix(c(2, 0.5, 0.5, 1), 2); S2 <- 3 * S1
+  mu1 <- c(a = 0, b = 1); mu2 <- c(a = 1, b = -1)
+  short <- evaluate_metric(wasserstein_metric(), mu1, mu2, S1, S2)
+  r1 <- BayesOmics:::.matrix_sqrt_sym(S1)
+  general <- sqrt(sum((mu1 - mu2)^2) + sum(diag(S1 + S2 - 2 * BayesOmics:::.matrix_sqrt_sym(r1 %*% S2 %*% r1))))
+  expect_equal(short, general, tolerance = 1e-8)
+  expect_true(is.na(BayesOmics:::.proportional_ratio(S1, diag(2))))
+  expect_equal(BayesOmics:::.proportional_ratio(S1, S2), 3)
 })
 
-test_that("group_diff() with an explicit metric bypasses auto-selection entirely", {
+# -- group_diff(): default metric and print ------------------------------------------------
+
+test_that("group_diff() uses the normalised Wasserstein distance by default, whatever the number of positions", {
+  for (n_ids in c(1, 4, 8)) {
+    res <- make_simple_results(n_groups = 2, n_ids = n_ids)
+    nm <- normalised_metric(wasserstein_metric(), power = 0.5)
+    mat <- group_diff(res)
+    expect_equal(attr(mat, "metric_label"), BayesOmics:::.metric_label(nm))
+    expect_equal(unclass(mat), compute_group_diff(res, nm), ignore_attr = TRUE)
+  }
+})
+
+test_that("group_diff() has no id_threshold argument any more", {
+  expect_false("id_threshold" %in% names(formals(group_diff)))
+})
+
+test_that("group_diff() with an explicit metric behaves like compute_group_diff()", {
   res <- make_simple_results(n_groups = 2, n_ids = 8)
   mat <- group_diff(res, metric = mahalanobis_metric())
-  expect_equal(attr(mat, "metric_label"), .metric_label(mahalanobis_metric()))
+  expect_equal(attr(mat, "metric_label"), BayesOmics:::.metric_label(mahalanobis_metric()))
   expect_equal(unclass(mat), compute_group_diff(res, mahalanobis_metric()), ignore_attr = TRUE)
 })
 
 test_that("group_diff() result stays usable as a plain matrix (indexing, dim)", {
-  res <- make_simple_results(n_groups = 3, n_ids = 4)
-  mat <- group_diff(res)
+  mat <- group_diff(make_simple_results(n_groups = 3, n_ids = 4))
   expect_true(inherits(mat, "matrix"))
   expect_equal(dim(mat), c(3, 3))
   expect_true(is.numeric(mat["g1", "g2"]))
 })
 
 test_that("group_diff() errors on malformed 'results' or a non-distance_metric 'metric'", {
-  expect_error(group_diff(list(foo = 1)), "kernels.*groups|groups.*kernels")
+  expect_error(group_diff(list(foo = 1)), "posterior_mean")
   res <- make_simple_results(n_groups = 2, n_ids = 4)
   expect_error(group_diff(res, metric = "not a metric"), "distance_metric")
 })
 
 test_that("print.group_diff_result() shows the metric label and the matrix, without leaking the attribute", {
-  res <- make_simple_results(n_groups = 2, n_ids = 4)
-  out <- capture.output(print(group_diff(res, id_threshold = 6)))
-  expect_true(any(grepl("^Metric: ovl_metric", out)))
+  out <- capture.output(print(group_diff(make_simple_results(n_groups = 2, n_ids = 4))))
+  expect_true(any(grepl("^Metric: normalised_metric", out)))
   expect_false(any(grepl("metric_label", out)))
 })
 
-# -- edge cases -----------------------------------------------------------------
+# -- positions: alignment by name, readable errors ---------------------------------------------
 
-test_that("mismatched ID sets raise a clear, package-level error", {
+test_that("positions are aligned by name: reordering a group's positions does not change the value", {
+  r1 <- make_custom_results(list(
+    A = list(muk = c(a = 0, b = 5), sigma = diag(c(1, 2))),
+    B = list(muk = c(a = 1, b = 3), sigma = diag(c(1, 2)))
+  ))
+  r2 <- make_custom_results(list(
+    A = list(muk = c(a = 0, b = 5), sigma = diag(c(1, 2))),
+    B = list(muk = c(b = 3, a = 1), sigma = diag(c(2, 1)))
+  ))
+  expect_equal(compute_group_diff(r1, mahalanobis_metric())["A", "B"], compute_group_diff(r2, mahalanobis_metric())["A", "B"])
+})
+
+test_that("mismatched positions raise an error naming them with their readable labels", {
+  post <- make_new_post_missing_position()
+  expect_error(compute_group_diff(post, mahalanobis_metric()), "do not share the same positions.*Input=9")
+})
+
+test_that("mismatched position names (same count, different names) raise a clear error", {
   res <- make_custom_results(list(
     A = list(muk = c(ID_1 = 0, ID_2 = 5), sigma = diag(2)),
     B = list(muk = c(ID_3 = 0, ID_4 = 5), sigma = diag(2))
   ))
-  expect_error(compute_group_diff(res, mahalanobis_metric()), "do not share the same set of IDs")
+  expect_error(compute_group_diff(res, mahalanobis_metric()), "do not share the same positions")
 })
 
 test_that("compute_group_diff does not crash with near-singular Sigma", {

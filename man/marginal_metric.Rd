@@ -18,6 +18,5 @@ ID individually, rather than evaluating it jointly on the full
 \eqn{d}-dimensional posterior. This sidesteps metrics like
 \code{\link{ovl_metric}} requiring \emph{every} dimension to overlap
 simultaneously, at the cost of losing joint (cross-ID correlation)
-information. Forwards \code{\link{requires_shared_kernel}}/
 \code{\link{is_symmetric_metric}} to the wrapped metric.
 }

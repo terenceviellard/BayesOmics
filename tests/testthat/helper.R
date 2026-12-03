@@ -146,3 +146,12 @@ make_draws <- function(groups = c("G1", "G2"), n_pos = 2, n = 100, means = 3 * s
     draws_from_matrix(groups[i], matrix(stats::rnorm(n * n_pos, means[i]), n, n_pos))
   }))
 }
+
+# A real posterior in which group B lacks the last position (Input = 9).
+make_new_post_missing_position <- function() {
+  set.seed(1)
+  d <- expand.grid(Input = c(0, 3, 6, 9), Sample = paste0("s", 1:4), Group = c("A", "B"), stringsAsFactors = FALSE)
+  d$Output <- rnorm(nrow(d))
+  d <- d[!(d$Group == "B" & d$Input == 9), ]
+  posterior_mean(d, make_kernel() + keRnel::white_noise_kernel(noise = 0.5))
+}

@@ -31,7 +31,7 @@ For a given id, plot both groups' posterior density curves on the \emph{same}
 panel (unlike \code{\link{plot_distrib}}, which plots the distribution of
 their \emph{difference}), with the region where the two densities overlap shaded
 and labelled with the OVL coefficient -- i.e. a direct visualization of the
-quantity \code{\link{calculate_group_overlaps}} computes.
+quantity \code{\link{ovl_metric}} computes.
 
 Follows the same pairwise ("two by two") logic as
 \code{\link{plot_distrib_each_pair}}: for exactly two groups (given

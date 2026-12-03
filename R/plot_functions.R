@@ -451,7 +451,7 @@ plot_distrib_each_pair <- function(sample_distrib, id = NULL, prob_CI = 0.95,
   }
 
   # TODO: materializes one full ggplot object per pair (O(choose(G, 2))) with
-  # no cap and no warning, unlike calculate_group_overlaps()'s
+  # no cap and no warning, unlike group_diff()'s
   # max_groups_warn/max_dim_warn. Fine for the documented use case (2-5
   # groups) but a direct call with many groups (e.g. 30+ dose levels) builds
   # a large list of plots simultaneously in memory. Consider documenting in
@@ -467,7 +467,7 @@ plot_distrib_each_pair <- function(sample_distrib, id = NULL, prob_CI = 0.95,
 
 ## Shared computation behind build_overlap_distrib(): both groups' posterior
 ## densities on a common grid, plus the pointwise minimum (the overlap region
-## that calculate_group_overlaps()'s OVL coefficient is the area of).
+## that group_diff()'s OVL coefficient is the area of).
 #' @noRd
 compute_overlap_distrib <- function(sample_distrib, group1, group2, id, n = 512) {
   x1 <- sample_distrib %>%
@@ -496,7 +496,7 @@ compute_overlap_distrib <- function(sample_distrib, group1, group2, id, n = 512)
 
 ## One ggplot: both groups' posterior densities overlaid for `id`, with the
 ## overlap region (pointwise minimum of the two densities) shaded -- the same
-## quantity calculate_group_overlaps()'s OVL coefficient measures the area of.
+## quantity group_diff()'s OVL coefficient measures the area of.
 #' @noRd
 build_overlap_distrib <- function(sample_distrib, group1, group2, id) {
   info <- compute_overlap_distrib(sample_distrib, group1, group2, id)
@@ -539,7 +539,7 @@ build_overlap_distrib <- function(sample_distrib, group1, group2, id) {
 #' panel (unlike \code{\link{plot_distrib}}, which plots the distribution of
 #' their *difference*), with the region where the two densities overlap shaded
 #' and labelled with the OVL coefficient -- i.e. a direct visualization of the
-#' quantity \code{\link{calculate_group_overlaps}} computes.
+#' quantity \code{\link{ovl_metric}} computes.
 #'
 #' Follows the same pairwise ("two by two") logic as
 #' \code{\link{plot_distrib_each_pair}}: for exactly two groups (given
