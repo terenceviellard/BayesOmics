@@ -130,16 +130,16 @@ evaluate_sample_metric.sliced_wasserstein_metric <- function(metric, draws1, dra
 #'
 #' @description
 #' The draw-based counterpart to \code{\link{compute_group_diff}}: for every
-#' pair of groups present in \code{sample_distrib}, aligns their posterior
-#' draws by shared ID (via the same melt-order invariant documented for
-#' \code{\link{compute_multi_diff}}) and evaluates \code{metric} via
-#' \code{\link{evaluate_sample_metric}}. All \code{sample_metric}s are
-#' symmetric, and the diagonal is fixed at \code{0} by convention (a group's
-#' distance to itself), rather than computed from finite-sample draws, which
-#' would be a slightly-biased nonzero estimate rather than exactly \code{0}.
+#' pair of groups present in \code{draws}, pairs their posterior draws by
+#' \code{Iter} and position (as in \code{\link{compute_multi_diff}}) and
+#' evaluates \code{metric} via \code{\link{evaluate_sample_metric}}. All
+#' \code{sample_metric}s are symmetric, and the diagonal is fixed at \code{0}
+#' by convention (a group's distance to itself), rather than computed from
+#' finite-sample draws, which would be a slightly-biased nonzero estimate
+#' rather than exactly \code{0}.
 #'
-#' @param sample_distrib A data frame, typically from
-#'   \code{\link{sample_posterior}}, with columns \code{ID}, \code{Group}, \code{Sample}.
+#' @param draws A data frame from \code{\link{sample_posterior}}, with columns
+#'   \code{Group}, \code{Iter}, \code{Draw} and the input columns (if any).
 #' @param metric A \code{sample_metric} object, e.g. \code{\link{energy_metric}()},
 #'   \code{\link{mmd_metric}()}, \code{\link{sliced_wasserstein_metric}()}.
 #'
@@ -147,47 +147,33 @@ evaluate_sample_metric.sliced_wasserstein_metric <- function(metric, draws1, dra
 #' @export
 #'
 #' @examples
-#' data <- simu_db(nb_id = 8, nb_group = 2, nb_sample = 5, diff_group = 5)
+#' data <- simu_db(nb_position = 8, nb_group = 2, nb_sample = 5, diff_group = 5)
 #' kern <- keRnel::variance_kernel(variance = 1) * keRnel::se_kernel(length_scale = 1)
 #' posterior <- posterior_mean(data, kern)
-#' samples <- sample_posterior(posterior, n = 300)
-#' compute_group_diff_samples(samples, energy_metric())
-compute_group_diff_samples <- function(sample_distrib, metric) {
-  required_cols <- c("ID", "Group", "Sample")
-  if (!all(required_cols %in% names(sample_distrib))) {
-    stop(paste0("The following columns are missing: ",
-                paste(setdiff(required_cols, names(sample_distrib)), collapse = ", ")))
+#' draws <- sample_posterior(posterior, n = 300)
+#' compute_group_diff_samples(draws, energy_metric())
+compute_group_diff_samples <- function(draws, metric) {
+  if (!all(c("Group", "Iter", "Draw") %in% names(draws))) {
+    stop("The following columns are missing: ",
+         paste(setdiff(c("Group", "Iter", "Draw"), names(draws)), collapse = ", "),
+         " (a table of draws comes from sample_posterior()).", call. = FALSE)
   }
   if (!inherits(metric, "sample_metric")) {
-    stop("'metric' must be a sample_metric object (e.g. energy_metric(), mmd_metric(), sliced_wasserstein_metric()).")
+    stop("'metric' must be a sample_metric object (e.g. energy_metric(), mmd_metric(), sliced_wasserstein_metric()).",
+         call. = FALSE)
   }
 
-  groups     <- sort(unique(sample_distrib$Group))
+  groups     <- sort(unique(draws$Group))
   num_groups <- length(groups)
   diff_matrix <- matrix(0, num_groups, num_groups)
   rownames(diff_matrix) <- colnames(diff_matrix) <- groups
   if (num_groups < 2) return(diff_matrix)
 
-  pairs <- utils::combn(groups, 2, simplify = FALSE)
-  for (p in pairs) {
-    g1 <- p[1]
-    g2 <- p[2]
-    ids1 <- unique(sample_distrib$ID[sample_distrib$Group == g1])
-    ids2 <- unique(sample_distrib$ID[sample_distrib$Group == g2])
-    if (!setequal(ids1, ids2)) {
-      stop(paste0(
-        "Groups '", g1, "' and '", g2, "' do not share the same set of IDs: ",
-        "only in '", g1, "': [", paste(setdiff(ids1, ids2), collapse = ", "), "]; ",
-        "only in '", g2, "': [", paste(setdiff(ids2, ids1), collapse = ", "), "]."
-      ))
-    }
-    shared_ids <- sort(ids1)
-    draws1 <- extract_draw_matrix(sample_distrib, g1, shared_ids)
-    draws2 <- extract_draw_matrix(sample_distrib, g2, shared_ids)
-
-    val <- evaluate_sample_metric(metric, draws1, draws2)
-    diff_matrix[g1, g2] <- val
-    diff_matrix[g2, g1] <- val
+  for (p in utils::combn(groups, 2, simplify = FALSE)) {
+    pair <- paired_draws(draws, p[1], p[2])
+    val  <- evaluate_sample_metric(metric, pair$m1, pair$m2)
+    diff_matrix[p[1], p[2]] <- val
+    diff_matrix[p[2], p[1]] <- val
   }
   diff_matrix
 }

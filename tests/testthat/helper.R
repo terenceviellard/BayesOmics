@@ -72,34 +72,13 @@ make_simple_results <- function(n_groups = 2, n_ids = 2) {
   )
 }
 
-# -- Aligned sample_distrib (mirrors sample_posterior()'s melt exactly) -------
-# Builds a sample_distrib data frame the same way sample_posterior() does
-# (Sample = as.vector(mat), ID = rep(colnames(mat), each = nrow(mat))) from
-# hand-supplied literal per-group matrices, so the draw-alignment invariant
-# compute_multi_diff() relies on holds by construction. Unlike
-# make_sample_distrib() (independent rnorm() per group/id), this lets tests
-# assert exact, hand-verifiable Nb_id/Proba/Cumul_proba values.
-
-make_aligned_sample_distrib <- function(groups_mats) {
-  do.call(rbind, lapply(names(groups_mats), function(g) {
-    mat <- groups_mats[[g]]
-    n   <- nrow(mat)
-    data.frame(
-      ID      = rep(colnames(mat), each = n),
-      Group   = g,
-      Sample  = as.vector(mat),
-      stringsAsFactors = FALSE
-    )
-  }))
-}
-
 # -- multi_diff (for plot_multi_diff / compute_multi_diff dispatch tests) -----
 
 make_multi_diff <- function(nb_id = 5, nb_group = 3, n = 300, seed = 42) {
   data      <- make_data(nb_id = nb_id, nb_group = nb_group, nb_sample = 5, seed = seed)
   posterior <- posterior_mean(data, make_kernel())
-  samples   <- sample_posterior(posterior, n = n)
-  compute_multi_diff(samples, results = posterior)
+  draws     <- sample_posterior(posterior, n = n)
+  compute_multi_diff(draws)
 }
 
 # -- Custom posterior list from explicit (muk, sigma) pairs per group ---------
@@ -149,4 +128,21 @@ make_custom_results <- function(groups_spec) {
     )
   }
   list(kernels = kernels, groups = groups)
+}
+
+# -- Draws in the sample_posterior() format (Group, Input, Iter, Draw) ---------
+
+# One group's draws from a matrix (n_iter x n_positions): Input = 1..n_positions.
+draws_from_matrix <- function(group, mat) {
+  p <- ncol(mat); n <- nrow(mat)
+  data.frame(Group = group, Input = rep(seq_len(p), each = n), Iter = rep(seq_len(n), times = p),
+             Draw = as.vector(mat), stringsAsFactors = FALSE)
+}
+
+# Independent normal draws for several groups (group i has mean means[i]).
+make_draws <- function(groups = c("G1", "G2"), n_pos = 2, n = 100, means = 3 * seq_along(groups), seed = 1) {
+  set.seed(seed)
+  do.call(rbind, lapply(seq_along(groups), function(i) {
+    draws_from_matrix(groups[i], matrix(stats::rnorm(n * n_pos, means[i]), n, n_pos))
+  }))
 }
