@@ -4,33 +4,24 @@
 \alias{ovl_metric}
 \title{Gaussian Overlapping Coefficient (OVL) Metric}
 \usage{
-ovl_metric(n_mc = 2000)
-}
-\arguments{
-\item{n_mc}{Number of Monte Carlo draws used by the KDE fallback (see
-above); irrelevant (unused) whenever the two groups share a
-\code{kernel_key}, since the exact formula applies then. Defaults to
-\code{2000}.}
+ovl_metric()
 }
 \value{
 A \code{distance_metric} object.
 }
 \description{
-The overlapping coefficient between two groups' posteriors,
-as used by \code{\link{calculate_group_overlaps}}. Same call in every
-case: when the two groups share the same \code{kernel_key} (so
-\eqn{\Sigma_2 = c\Sigma_1} for a scalar \eqn{c =
-  \mathrm{scale}_1/\mathrm{scale}_2}), the exact closed-form ratio is
-used. Otherwise (e.g. \code{pooled = FALSE}, or two groups fit with
-genuinely different kernels), there is no closed form -- the
-log-likelihood-ratio boundary between the two Gaussians then has a
-different weight per axis, not reducible to one (noncentral)
-chi-squared variable -- so a Monte Carlo/KDE estimate is used
-automatically instead (\code{.ovl_mc_fallback()}): \code{n_mc} draws
-simulated directly from each group's \eqn{N(\mu,\Sigma)}, then the
-two-sample identity \eqn{OVL = E_{f_1}[\min(1, f_2/f_1)] = E_{f_2}[\min(1,
-  f_1/f_2)]} with \eqn{f_1}/\eqn{f_2} estimated by a diagonal Gaussian KDE.
-Noisier and increasingly unreliable as the number of shared IDs grows
-(the curse of dimensionality for KDE) -- only reached when the exact
-formula does not apply, so it never affects the pooled case.
+The overlapping coefficient \eqn{\int\min(f_1,f_2)\,dx} between two
+groups' posteriors, in \eqn{[0, 1]} (1 = identical). It is defined for a
+\strong{single position} only (univariate analysis, or one position at a time):
+the two posteriors are then univariate Gaussians
+\eqn{N(\mu_1,\sigma_1^2)} and \eqn{N(\mu_2,\sigma_2^2)} and the overlap is
+exact, whatever the variances. With equal variances it is
+\eqn{2\Phi(-|\mu_1-\mu_2|/(2\sigma))}; otherwise the two densities cross at the
+two roots of a quadratic and the overlap is the sum of the three
+corresponding Gaussian probabilities.
+
+With several positions the joint overlap collapses toward 0 as the number
+of positions grows (every position must overlap at once), so it is
+refused: use \code{\link{marginal_metric}(ovl_metric())} to average the
+per-position overlaps, or the default of \code{\link{group_diff}}.
 }

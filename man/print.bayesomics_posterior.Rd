@@ -4,13 +4,14 @@
 \alias{print.bayesomics_posterior}
 \title{Print a BayesOmics Posterior Object}
 \usage{
-\method{print}{bayesomics_posterior}(x, digits = 3, ...)
+\method{print}{bayesomics_posterior}(x, digits = 3, max_positions = 10, ...)
 }
 \arguments{
 \item{x}{A list returned by \code{\link{posterior_mean}}.}
 
-\item{digits}{Number of significant digits used when rounding the
-displayed mean vector and covariance matrix. Defaults to \code{3}.}
+\item{digits}{Number of significant digits used when rounding. Defaults to \code{3}.}
+
+\item{max_positions}{Number of positions shown (mean and covariance). Defaults to \code{10}.}
 
 \item{...}{Unused, included for S3 consistency.}
 }
@@ -18,8 +19,7 @@ displayed mean vector and covariance matrix. Defaults to \code{3}.}
 \code{x}, invisibly.
 }
 \description{
-Pretty-prints the result of \code{\link{posterior_mean}}: for each
-group, the posterior mean vector (\code{muk}) and the reconstructed
-(ID-aligned) posterior covariance matrix, obtained via the internal
-\code{get_sigmak()} helper.
+Pretty-prints the result of \code{\link{posterior_mean}}: for each group, the posterior
+mean and the posterior covariance, both truncated to the first \code{max_positions}
+positions.
 }

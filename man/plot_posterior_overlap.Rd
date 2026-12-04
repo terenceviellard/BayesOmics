@@ -4,47 +4,42 @@
 \alias{plot_posterior_overlap}
 \title{Plot overlaid posterior distributions and their overlap}
 \usage{
-plot_posterior_overlap(sample_distrib, group1 = NULL, group2 = NULL, id = NULL)
+plot_posterior_overlap(
+  draws,
+  group1 = NULL,
+  group2 = NULL,
+  position = NULL,
+  feature = NULL
+)
 }
 \arguments{
-\item{sample_distrib}{A data frame, typically coming from the
-\code{sample_posterior()} function, containing the following columns:
-\code{ID}, \code{Group} and \code{Sample}.}
+\item{draws}{A data frame from \code{\link{sample_posterior}}.}
 
-\item{group1}{A character string, the first group to compare. If NULL
-(default) and \code{group2} is also NULL, the groups are inferred from
-\code{sample_distrib} (see Description).}
+\item{group1, group2}{The groups to compare. If both are \code{NULL} (default) they are
+inferred from \code{draws} (see Description).}
 
-\item{group2}{A character string, the second group to compare. If NULL
-(default), see Description.}
+\item{position}{The position to plot, see \code{\link{plot_group_overlap_heatmap}}.}
 
-\item{id}{A character string, the id to plot. If NULL (default), only the
-first id appearing in \code{sample_distrib} is used.}
+\item{feature}{The Feature to plot, when \code{draws} contains several.}
 }
 \value{
-Either a single \code{ggplot} (two groups), or a named list of
-\code{ggplot} objects, one per group pair, named
-\code{"<group1>_vs_<group2>"} (more than two groups).
+Either a single \code{ggplot} (two groups), or a named list of \code{ggplot} objects,
+one per group pair, named \code{"<group1>_vs_<group2>"} (more than two groups).
 }
 \description{
-For a given id, plot both groups' posterior density curves on the \emph{same}
-panel (unlike \code{\link{plot_distrib}}, which plots the distribution of
-their \emph{difference}), with the region where the two densities overlap shaded
-and labelled with the OVL coefficient -- i.e. a direct visualization of the
-quantity \code{\link{calculate_group_overlaps}} computes.
+At one position, plot both groups' posterior density curves on the \emph{same} panel (unlike
+\code{\link{plot_distrib}}, which plots the distribution of their \emph{difference}), with the
+region where the two densities overlap shaded and labelled with the overlapping coefficient.
 
-Follows the same pairwise ("two by two") logic as
-\code{\link{plot_distrib_each_pair}}: for exactly two groups (given
-explicitly via \code{group1}/\code{group2}, or the only two present in
-\code{sample_distrib}), a single \code{ggplot} is returned; for more than
-two groups (with neither \code{group1} nor \code{group2} given), every
-pairwise comparison is returned as a named list of \code{ggplot} objects,
-one per pair.
+Same pairwise logic as \code{\link{plot_distrib_each_pair}}: for exactly two groups (given by
+\code{group1}/\code{group2}, or the only two present), a single \code{ggplot} is returned; for
+more than two groups (with neither given), every pairwise comparison is returned as a named
+list of \code{ggplot} objects.
 }
 \examples{
-data <- simu_db(nb_id = 8, nb_group = 2, nb_sample = 5)
+data <- simu_db(nb_position = 8, nb_group = 2, nb_sample = 5)
 kern <- keRnel::variance_kernel(variance = 1) * keRnel::se_kernel(length_scale = 1)
 posterior <- posterior_mean(data, kern)
-samples <- sample_posterior(posterior, n = 500)
-plot_posterior_overlap(samples, group1 = "1", group2 = "2", id = unique(samples$ID)[1])
+draws <- sample_posterior(posterior, n = 500)
+plot_posterior_overlap(draws, group1 = "1", group2 = "2", position = unique(draws$Input)[1])
 }

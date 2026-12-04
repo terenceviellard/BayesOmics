@@ -16,14 +16,15 @@ make_kernel <- function(hp = c(1.0, 1.0)) {
 
 make_data <- function(nb_id = 5, nb_group = 2, nb_sample = 1, seed = 42) {
   set.seed(seed)
-  simu_db(nb_id = nb_id, nb_group = nb_group, nb_sample = nb_sample)
+  simu_db(nb_position = nb_id, nb_group = nb_group, nb_sample = nb_sample)
 }
 
 # -- Posteriors ---------------------------------------------------------------
 
 make_posteriors <- function(nb_id = 5, nb_group = 2, seed = 42) {
+  # One analysis (the Feature loop has its own tests): the posterior of the single Feature.
   data <- make_data(nb_id = nb_id, nb_group = nb_group, seed = seed)
-  posterior_mean(data, make_kernel())
+  posterior_mean(data, make_kernel())[[1]]
 }
 
 # -- sample_distrib (for plot_distrib) ----------------------------------------
@@ -48,17 +49,14 @@ make_sample_distrib <- function(groups = c("G1", "G2"),
 
 # -- Hand-crafted posterior list (posterior_mean() output format) -------
 # Format: list(kernels = <named list of matrices keyed by Input value strings>,
-#              groups  = <named list per group with muk, id_to_input, kernel_key, scale>)
+#              groups  = <named list per group with muk, kernel_key, scale>)
 
 make_simple_results <- function(n_groups = 2, n_ids = 2) {
   groups   <- paste0("g", seq_len(n_groups))
   ids      <- paste0("ID_", seq_len(n_ids))
   inputs   <- seq_len(n_ids) * 1.0
   kern_mat <- diag(n_ids)
-  dimnames(kern_mat) <- list(
-    BayesOmics:::format_input_key(inputs),
-    BayesOmics:::format_input_key(inputs)
-  )
+  dimnames(kern_mat) <- list(ids, ids)
 
   list(
     kernels = list(k = kern_mat),
@@ -66,7 +64,6 @@ make_simple_results <- function(n_groups = 2, n_ids = 2) {
       lapply(seq_len(n_groups), function(g) {
         list(
           muk         = stats::setNames(seq_len(n_ids) * g * 1.0, ids),
-          id_to_input = stats::setNames(inputs, ids),
           kernel_key  = "k",
           scale       = 1
         )
@@ -76,34 +73,13 @@ make_simple_results <- function(n_groups = 2, n_ids = 2) {
   )
 }
 
-# -- Aligned sample_distrib (mirrors sample_posterior()'s melt exactly) -------
-# Builds a sample_distrib data frame the same way sample_posterior() does
-# (Sample = as.vector(mat), ID = rep(colnames(mat), each = nrow(mat))) from
-# hand-supplied literal per-group matrices, so the draw-alignment invariant
-# compute_multi_diff() relies on holds by construction. Unlike
-# make_sample_distrib() (independent rnorm() per group/id), this lets tests
-# assert exact, hand-verifiable Nb_id/Proba/Cumul_proba values.
-
-make_aligned_sample_distrib <- function(groups_mats) {
-  do.call(rbind, lapply(names(groups_mats), function(g) {
-    mat <- groups_mats[[g]]
-    n   <- nrow(mat)
-    data.frame(
-      ID      = rep(colnames(mat), each = n),
-      Group   = g,
-      Sample  = as.vector(mat),
-      stringsAsFactors = FALSE
-    )
-  }))
-}
-
 # -- multi_diff (for plot_multi_diff / compute_multi_diff dispatch tests) -----
 
 make_multi_diff <- function(nb_id = 5, nb_group = 3, n = 300, seed = 42) {
   data      <- make_data(nb_id = nb_id, nb_group = nb_group, nb_sample = 5, seed = seed)
   posterior <- posterior_mean(data, make_kernel())
-  samples   <- sample_posterior(posterior, n = n)
-  compute_multi_diff(samples, results = posterior)
+  draws     <- sample_posterior(posterior, n = n)
+  compute_multi_diff(draws)
 }
 
 # -- Custom posterior list from explicit (muk, sigma) pairs per group ---------
@@ -133,7 +109,7 @@ make_custom_results <- function(groups_spec) {
     key <- NULL
     for (existing_key in names(kernels)) {
       existing <- kernels[[existing_key]]
-      if (identical(dim(existing), dim(raw)) &&
+      if (identical(dim(existing), dim(raw)) && identical(rownames(existing), ids) &&
           isTRUE(all.equal(unname(existing), unname(raw)))) {
         key <- existing_key
         break
@@ -142,19 +118,41 @@ make_custom_results <- function(groups_spec) {
     if (is.null(key)) {
       key  <- paste0("k", length(kernels) + 1)
       kmat <- raw
-      dimnames(kmat) <- list(
-        BayesOmics:::format_input_key(inputs),
-        BayesOmics:::format_input_key(inputs)
-      )
+      dimnames(kmat) <- list(ids, ids)
       kernels[[key]] <- kmat
     }
 
     groups[[gname]] <- list(
       muk         = spec$muk,
-      id_to_input = stats::setNames(inputs, ids),
       kernel_key  = key,
       scale       = scale
     )
   }
   list(kernels = kernels, groups = groups)
+}
+
+# -- Draws in the sample_posterior() format (Group, Input, Iter, Draw) ---------
+
+# One group's draws from a matrix (n_iter x n_positions): Input = 1..n_positions.
+draws_from_matrix <- function(group, mat) {
+  p <- ncol(mat); n <- nrow(mat)
+  data.frame(Group = group, Input = rep(seq_len(p), each = n), Iter = rep(seq_len(n), times = p),
+             Draw = as.vector(mat), stringsAsFactors = FALSE)
+}
+
+# Independent normal draws for several groups (group i has mean means[i]).
+make_draws <- function(groups = c("G1", "G2"), n_pos = 2, n = 100, means = 3 * seq_along(groups), seed = 1) {
+  set.seed(seed)
+  do.call(rbind, lapply(seq_along(groups), function(i) {
+    draws_from_matrix(groups[i], matrix(stats::rnorm(n * n_pos, means[i]), n, n_pos))
+  }))
+}
+
+# A real posterior in which group B lacks the last position (Input = 9).
+make_new_post_missing_position <- function() {
+  set.seed(1)
+  d <- expand.grid(Input = c(0, 3, 6, 9), Sample = paste0("s", 1:4), Group = c("A", "B"), stringsAsFactors = FALSE)
+  d$Output <- rnorm(nrow(d))
+  d <- d[!(d$Group == "B" & d$Input == 9), ]
+  posterior_mean(d, make_kernel() + keRnel::white_noise_kernel(noise = 0.5))
 }

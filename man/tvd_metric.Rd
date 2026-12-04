@@ -25,6 +25,5 @@ any two densities (not an approximation specific to Gaussians): since
 \code{\link{ovl_metric}} already computes \eqn{\int\min(f,g)\,dx} in
 closed form, TVD is just \code{1 - } that value -- a thin decorator
 around it rather than a new closed-form derivation. Forwards
-\code{\link{requires_shared_kernel}}/\code{\link{is_symmetric_metric}} to
 the wrapped metric.
 }

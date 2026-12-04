@@ -7,57 +7,45 @@
 plot_multi_diff(multi_diff, plot_mean = TRUE, cumulative = FALSE)
 }
 \arguments{
-\item{multi_diff}{A list, typically coming from
-\code{\link{compute_multi_diff}}, with elements \code{Diff_proba} and
-\code{Diff_mean} (and optionally \code{Overlap_coef}).}
+\item{multi_diff}{The result of \code{\link{compute_multi_diff}} for one Feature: a list with
+elements \code{Diff_proba} and \code{Diff_mean} (when the draws have a \code{Feature}
+column the result has one such list per Feature: give \code{multi_diff[["<Feature>"]]}).}
 
-\item{plot_mean}{A boolean, indicating whether an additional panel showing
-the posterior mean of every ID (coloured by group, see
-\code{\link{plot_posterior_mean}}) should be displayed. Defaults to
-\code{TRUE}.}
+\item{plot_mean}{Whether to add the posterior mean against the input, coloured by group
+(see \code{\link{plot_posterior_mean}}). Defaults to \code{TRUE}.}
 
-\item{cumulative}{A boolean, indicating whether each panel shows the
-cumulative distribution (\code{TRUE}) or the probability mass (\code{FALSE},
-default) of the number of IDs where group1's posterior draw exceeds group2's.}
+\item{cumulative}{Whether each pair panel shows the cumulative distribution (\code{TRUE}) or
+the probability mass (\code{FALSE}, default) of the number of positions.}
 }
 \value{
-With exactly two groups: the result of \code{gridExtra::grid.arrange}
-(the pair panel, plus the id-mean panel if \code{plot_mean = TRUE}).
-With more than two groups: invisibly, a list with \code{heatmap} (the
-overview \code{ggplot}, already displayed), \code{pairs} (a named list
-of \code{ggplot} objects, one per pair, named
-\code{"<group1>_vs_<group2>"}), and \code{mean} (the id-mean
-\code{ggplot}, only when \code{plot_mean = TRUE}; also already displayed).
+A \code{bayesomics_plots} object, see Description.
 }
 \description{
-For every pair of groups present in \code{multi_diff}, builds the
-empirical distribution of the number of IDs for which group1's posterior
-draw exceeds group2's (see \code{\link{compute_multi_diff}}). This
-complements \code{\link{plot_distrib}}'s per-id view with a region-wide,
-uncertainty-aware summary of whether two groups are differential.
+For every pair of groups present in \code{multi_diff}, shows the distribution of the number of
+positions at which group1's posterior draw exceeds group2's (see
+\code{\link{compute_multi_diff}}). It complements the one-position view of
+\code{\link{plot_distrib}} with a region-wide, uncertainty-aware summary of whether two groups
+differ.
 
-Behaviour depends on how many groups are involved:
+The result is a \code{bayesomics_plots} object (printing stacks its plots on one page, each
+element is an ordinary \code{ggplot}):
 \itemize{
-\item \strong{exactly two groups}: the pair panel (plus the id-mean
-panel if \code{plot_mean = TRUE}), combined via
-\code{gridExtra::grid.arrange} -- unchanged from previous versions.
-\item \strong{more than two groups}: cramming every pair's panel into
-one upper-triangular grid stops being readable well before the panels
-stop fitting (a 4-group design already leaves 2 empty grid cells and
-shrinks 6 panels down to illegibility). Instead, an at-a-glance
-overview -- a heatmap with one tile per pair (plus the id-mean panel
-if requested) -- is displayed immediately, and the full,
-never-capped set of individual pair panels is returned invisibly for
-on-demand inspection (mirrors \code{\link{plot_distrib_each_pair}}'s
-no-cap philosophy), e.g. \code{plot_multi_diff(multi_diff)$pairs[["A_vs_B"]]}.
+\item \strong{two groups}: \code{$pair} (the distribution panel) and, if
+\code{plot_mean = TRUE}, \code{$mean};
+\item \strong{more than two groups}: \code{$heatmap} (one tile per pair, the balance of the
+distribution: 1 when neither group is systematically above, 0 when one always is) and,
+if \code{plot_mean = TRUE}, \code{$mean}. Every pair panel is also available, uncapped,
+in \code{$pairs}, a named list of \code{ggplot}s (\code{"<group1>_vs_<group2>"}) that is
+not part of the stacked page, e.g. \code{plot_multi_diff(multi_diff)$pairs[["1_vs_2"]]}.
 }
 }
 \examples{
-data <- simu_db(nb_id = 8, nb_group = 3, nb_sample = 5, diff_group = 5)
+data <- simu_db(nb_position = 8, nb_group = 3, nb_sample = 5, diff_group = 5)
 kern <- keRnel::variance_kernel(variance = 1) * keRnel::se_kernel(length_scale = 1)
 posterior <- posterior_mean(data, kern)
-samples <- sample_posterior(posterior, n = 500)
-multi_diff <- compute_multi_diff(samples, results = posterior)
-out <- plot_multi_diff(multi_diff)  # displays the heatmap + mean panel
-out$pairs[["1_vs_2"]]               # inspect one pair in full detail
+draws <- sample_posterior(posterior, n = 500)
+multi_diff <- compute_multi_diff(draws)          # one result per Feature
+out <- plot_multi_diff(multi_diff[["Feature_1"]])  # plots handle one Feature
+out              # the heatmap and the mean plot, stacked
+out$pairs[["1_vs_2"]]  # one pair in detail
 }

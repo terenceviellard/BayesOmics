@@ -21,7 +21,7 @@ navbar:
   components:
     intro:
       text: Get started
-      href: articles/01_basic_pipeline.html
+      href: articles/basic_pipeline.html
     github:
       icon: fab fa-github
       href: https://github.com/terenceviellard/BayesOmics
@@ -36,15 +36,15 @@ reference:
   - title: Fit the kernel
     contents:
       - fit_kernel
-      - fit_block_posterior
+      - print.bayesomics_fit_set
 
   - title: Posterior
     contents:
       - posterior_mean
       - sample_posterior
-      - get_muk_block
-      - get_sigmak_block
+      - get_sigmak
       - print.bayesomics_posterior
+      - print.bayesomics_posterior_set
 
   - title: Differential analysis
     contents:
@@ -52,8 +52,8 @@ reference:
       - compute_group_diff
       - compute_group_diff_samples
       - compute_multi_diff
-      - calculate_group_overlaps
       - print.group_diff_result
+      - print.bayesomics_diff_set
 
   - title: Distance metrics
     contents:
@@ -66,7 +66,7 @@ reference:
       - mahalanobis_metric
       - mean_diff_metric
       - tvd_metric
-      - per_feature_metric
+      - normalised_metric
       - marginal_metric
       - significant_fraction_metric
       - energy_metric
@@ -74,19 +74,7 @@ reference:
       - sliced_wasserstein_metric
       - evaluate_metric
       - evaluate_sample_metric
-      - requires_shared_kernel
       - is_symmetric_metric
-
-  - title: Block-diagonal partitioning
-    contents:
-      - partition_by_id
-      - partition_by_range
-      - partition_dbscan
-      - partition_dense
-      - partition_diagonal
-      - partition_from_annotation
-      - resolve_partition
-      - as_block_diag_matrix
 
   - title: Plots
     contents:
@@ -96,6 +84,7 @@ reference:
       - plot_multi_diff
       - plot_posterior_mean
       - plot_posterior_overlap
+      - print.bayesomics_plots
 
 articles:
   - title: Start here
@@ -107,25 +96,24 @@ articles:
     navbar: Beginner
     desc: Your first comparison, from simulated data to your own dataset.
     contents:
-      - 01_basic_pipeline
-      - 02_univariate
-      - 03_real_data
+      - basic_pipeline
+      - univariate
+      - real_data
   - title: Intermediate
     navbar: Intermediate
     desc: Modelling choices and reading results with several groups.
     contents:
-      - 04_pooled_vs_nonpooled
-      - 05_multi_group
-      - 06_metric_choice
-      - 07_unequal_sample_size
+      - pooled_vs_nonpooled
+      - multi_group
+      - interpret_scores
+      - unequal_sample_size
   - title: Advanced
     navbar: Advanced
     desc: Other kernels, multi-dimensional inputs and scaling up.
     contents:
-      - 08_kernel_choice
-      - 09_multi_dim_input
-      - 10_block_diagonal
-      - 11_performance
+      - kernel_choice
+      - multi_dim_input
+      - covariance_structures
   - title: Gallery
     navbar: Gallery
     desc: The key figures at a glance, each linking to its article.

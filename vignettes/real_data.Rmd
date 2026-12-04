@@ -1,0 +1,150 @@
+---
+title: "03 · Working from real data instead of a simulation"
+description: "Turn your own dataset into the BayesOmics long format, with a ready-to-use AI prompt."
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{03 · Working from real data instead of a simulation}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", fig.width = 6, fig.height = 4)
+```
+
+```{r setup, message = FALSE, warning = FALSE}
+library(keRnel)
+library(BayesOmics)
+library(ggplot2)
+```
+
+Every earlier example started from `simu_db_kernel()`. Real data needs the
+same columns, but getting there involves choices `simu_db_kernel()`
+made for you: which axis is `Input`, and what counts as a replicate.
+`datasets::ChickWeight` (shipped with base R, no omics data needed to
+illustrate this) stands in for a real longitudinal measurement:
+
+| BayesOmics column | Here                                    | Required |
+|-------------------|------------------------------------------|----------|
+| `Input`           | age in days (one value = one position)   | no (omit it for a univariate analysis) |
+| `Sample`          | one chick (a real biological replicate)  | yes |
+| `Group`           | diet                                     | yes |
+| `Output`          | body weight (g)                          | yes |
+| `Feature`         | the analysed series (none here: one)     | no |
+| `Block`           | independent chunk of positions           | no |
+
+Column names are not case-sensitive. There is no identifier column to build:
+the position of a row is simply its `Input` value (or its values, with
+several `Input_<name>` columns).
+
+## Reshape into the long format
+
+Real longitudinal data has dropout: some chicks miss weighing days. A replicate
+must have every position of its group, so we keep the 11 standard days and
+let BayesOmics drop the incomplete chicks with `incomplete = "drop"` (without
+it, an incomplete replicate is an error that names it):
+
+```{r}
+data("ChickWeight", package = "datasets")
+cw <- as.data.frame(ChickWeight)
+std_days <- c(0, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20)
+cw <- cw[cw$Diet %in% c("1", "3") & cw$Time %in% std_days, ]
+
+data_all <- data.frame(Group  = paste0("Diet", cw$Diet),
+                       Sample = as.character(cw$Chick),
+                       Input  = cw$Time,
+                       Output = cw$weight,
+                       stringsAsFactors = FALSE)
+head(data_all, 4)
+```
+
+Each chick is one replicate line, colored by diet -- the same long-format
+data frame every other article's `simu_db_kernel()` output has, just built
+by hand here instead of simulated:
+
+```{r, fig.alt = "Individual chick growth curves (weight vs. age in days), one line per chick, coloured by diet"}
+ggplot(data_all, aes(Input, Output, color = Group, group = interaction(Group, Sample))) +
+  geom_line(alpha = 0.4) +
+  geom_point(size = 1) +
+  labs(x = "Age (days)", y = "Weight (g)")
+```
+
+## Fit and compare, as usual
+
+Nothing pipeline-specific changes from here:
+
+```{r}
+kern <- variance_kernel(variance = 2000) * se_kernel(length_scale = 5) +
+  white_noise_kernel(noise = 100)
+fit       <- fit_kernel(data_all, kern, incomplete = "drop")
+posterior <- posterior_mean(data_all, fit, incomplete = "drop")
+posterior
+```
+
+The print says how many replicates were dropped. Then compare the diets:
+
+```{r}
+group_diff(posterior)
+```
+
+The default distance is the normalised Wasserstein: it stays interpretable
+across the 11 days at once (here on the scale of grams). See the metric-choice
+article for the alternatives and for why the overlap saturates with many positions.
+
+## Takeaways
+
+- Real data needs no identifier column: `Input` is the position. What you must
+  decide is which real axis is `Input`, which is `Sample` (the replicate) and
+  which is `Group`.
+- Replicates that lack some positions are an error unless you ask for
+  `incomplete = "drop"`: decide it before fitting.
+
+## Bonus: let an AI assistant write the reshaping code for you
+
+The step above is mechanical once you know which of your raw columns
+plays which role, but the mapping itself is dataset-specific. The following
+prompt (fill in the bracketed description of your own data) gives an AI
+assistant everything it needs to write that reshaping code directly:
+
+```text
+I have a dataset I want to reshape into the long format required by the R
+package BayesOmics (Bayesian kernel-based differential analysis). BayesOmics
+needs a data frame with these columns (names are not case-sensitive):
+
+- Group: the experimental condition/group each observation belongs to.
+- Sample: the replicate identifier within a group (e.g. a subject, a
+  biological replicate, an individual).
+- Output: the observed numeric measurement (finite, no missing values).
+- Input (optional): the NUMERIC covariate along which correlation is modeled
+  (e.g. genomic position, age, dose). With several covariates, use one column
+  per covariate named Input_<name> (e.g. Input_age, Input_dose). Omit it for a
+  single scalar per replicate.
+- Feature (optional): the identifier of what is analysed (a protein, a gene).
+  Each Feature is analysed independently.
+- Block (optional): a label splitting the positions of a Feature into
+  independent chunks (to scale up).
+
+Constraints to respect:
+1. Exactly one row per (Feature, Group, Sample, position), where a position is
+   one combination of Input values.
+2. Every replicate (Sample) of a Group must have all the positions of that
+   Group; incomplete replicates are dropped (report how many).
+3. The groups to compare must be measured at the same positions.
+4. Group, Sample and Feature should be character columns, not factors.
+
+Here is a description of my raw dataset: [describe your raw column names and
+what each one means -- which column is the group/condition, which is the
+replicate, which is the numeric position/covariate, which is the
+measurement, and any known data-quality issues like missing values].
+
+Please write R code (base R or dplyr/tidyr, whichever is cleaner) that:
+1. Loads/reads my raw data.
+2. Reshapes it into the BayesOmics long format described above.
+3. Reports which replicates are incomplete.
+4. Prints head() of the result, and confirms for at least two groups that
+   they share the exact same positions (e.g. via setequal()).
+```
+
+## Related
+
+[Interpreting scores](interpret_scores.html) -- [Comparing groups with different sample sizes](unequal_sample_size.html).

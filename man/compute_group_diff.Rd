@@ -7,21 +7,24 @@
 compute_group_diff(results, metric, max_groups_warn = 50, max_dim_warn = 500)
 }
 \arguments{
-\item{results}{A list, typically from \code{\link{posterior_mean}},
-with elements \code{kernels} and \code{groups} (one entry per group,
-each with \code{muk}, \code{id_to_input}, \code{kernel_key}, \code{scale}).}
+\item{results}{The object returned by \code{\link{posterior_mean}}.}
 
 \item{metric}{A \code{distance_metric} object, e.g.
-\code{\link{ovl_metric}()}, \code{\link{kl_metric}()}, \code{\link{wasserstein_metric}()}.}
+\code{\link{wasserstein_metric}()}, \code{\link{kl_metric}()},
+\code{\link{ovl_metric}()} (a single position only).}
 
 \item{max_groups_warn}{Emit a warning about the \eqn{O(G^2 d^3)} cost of
-the underlying matrix inversions if the number of groups exceeds this. Defaults to \code{50}.}
+the underlying matrix operations if the number of groups exceeds this. Defaults to \code{50}.}
 
-\item{max_dim_warn}{Emit the same warning if the number of shared IDs \eqn{d}
+\item{max_dim_warn}{Emit the same warning if the number of positions \eqn{d}
 exceeds this. Defaults to \code{500}.}
 }
 \value{
-A square matrix of metric values, one row/column per group. The
+With a \code{Feature} column in the data (a set of posteriors), a list named by
+Feature of the matrices described next, with \code{$log} (see
+\code{\link{print.bayesomics_diff_set}}); a group absent from a Feature gives \code{NA}
+in its row and column. Otherwise, a square matrix of metric values, one row/column per
+group. The
 diagonal is each group's self-comparison value (computed via
 \code{evaluate_metric}, so it is \code{1} for \code{\link{ovl_metric}}
 and \code{0} for distance-like metrics, without special-casing). For
@@ -29,17 +32,13 @@ metrics where \code{\link{is_symmetric_metric}} is \code{FALSE} (e.g.
 \code{\link{kl_metric}}), the matrix itself is not symmetric.
 }
 \description{
-Generalizes \code{\link{calculate_group_overlaps}} to any
-\code{distance_metric}: for every pair of groups in \code{results},
-aligns their posterior means/covariances by shared ID and evaluates
-\code{metric} via \code{\link{evaluate_metric}}. Every metric requires the
-two groups being compared to share the same set of IDs (checked via
-\code{setequal}); metrics for which \code{\link{requires_shared_kernel}}
-is \code{TRUE} additionally require the two groups to share the same
-\code{kernel_key}.
+For every pair of groups in \code{results}, aligns their posterior
+means/covariances by position and evaluates \code{metric} via
+\code{\link{evaluate_metric}}. The two groups being compared must cover the same
+set of positions (an error naming the differing positions is raised otherwise).
 }
 \examples{
-data <- simu_db(nb_id = 8, nb_group = 2, nb_sample = 5, diff_group = 5)
+data <- simu_db(nb_position = 8, nb_group = 2, nb_sample = 5, diff_group = 5)
 kern <- keRnel::variance_kernel(variance = 1) * keRnel::se_kernel(length_scale = 1)
 posterior <- posterior_mean(data, kern)
 compute_group_diff(posterior, mahalanobis_metric())

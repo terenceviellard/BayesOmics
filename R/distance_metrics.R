@@ -19,77 +19,15 @@
   eig$vectors %*% diag(sqrt(pmax(eig$values, 0)), nrow = length(eig$values)) %*% t(eig$vectors)
 }
 
-## Shared helpers behind ovl_metric()'s Monte Carlo/KDE fallback (used when
-## Sigma1 is not a scalar multiple of Sigma2, so the exact closed-form ratio
-## does not apply -- see evaluate_metric.ovl_metric() below).
 
+## Covariances that are proportional (Sigma2 = c * Sigma1, as for two groups sharing a
+## kernel and differing only by their number of replicates) allow a closed form that avoids
+## a matrix square root. Returns c, or NA when they are not proportional.
 #' @noRd
-#'
-#' @details Silverman's per-dimension bandwidth rule of thumb for a diagonal
-#'   (product) Gaussian KDE fit on `draws` (n x d): `h_k = sd(draws[, k]) *
-#'   n^(-1/(d+4))`. Floored at a small positive value so a (near-)degenerate
-#'   dimension (near-zero variance across draws) does not collapse that
-#'   axis's kernel to a point mass and blow up the log-density below.
-.kde_bandwidth <- function(draws) {
-  n <- nrow(draws)
-  d <- ncol(draws)
-  h <- apply(draws, 2, stats::sd) * n^(-1 / (d + 4))
-  pmax(h, 1e-8)
-}
-
-#' @noRd
-#'
-#' @details Log-density of a diagonal (product) Gaussian KDE fit on
-#'   `ref_draws` (n_ref x d, per-dimension bandwidth `bw`), evaluated at
-#'   every row of `query` (n_query x d). Computed in log-space -- rather
-#'   than multiplying `d` per-dimension kernel values directly -- to avoid
-#'   underflow when `d` is large, via a numerically stable log-sum-exp over
-#'   reference points (the max-subtraction trick). O(n_query * n_ref * d).
-.log_kde_eval <- function(query, ref_draws, bw) {
-  n_ref <- nrow(ref_draws)
-  d     <- ncol(ref_draws)
-  bw_mat_q <- matrix(bw, nrow(query), d, byrow = TRUE)
-  bw_mat_r <- matrix(bw, n_ref,        d, byrow = TRUE)
-  scaled_query <- query / bw_mat_q
-  scaled_ref   <- ref_draws / bw_mat_r
-  # sq_dist[i, j] = sum_k ((query[i, k] - ref_draws[j, k]) / bw[k])^2
-  sq_dist <- outer(rowSums(scaled_query^2), rowSums(scaled_ref^2), "+") -
-    2 * scaled_query %*% t(scaled_ref)
-  log_kernel <- -0.5 * d * log(2 * pi) - sum(log(bw)) - 0.5 * sq_dist
-  m <- apply(log_kernel, 1, max)
-  log_sum <- m + log(rowSums(exp(log_kernel - m)))
-  log_sum - log(n_ref)
-}
-
-#' @noRd
-#'
-#' @details Monte Carlo estimate of \eqn{OVL = \int\min(f_1,f_2)\,dx} for two
-#'   general (not necessarily proportional-covariance) Gaussians, using the
-#'   two-sample identity \eqn{OVL = E_{f_1}[\min(1, f_2/f_1)] = E_{f_2}[\min(1,
-#'   f_1/f_2)]} (both exact in the population limit; averaged here for lower
-#'   variance). `n_mc` fresh draws are simulated directly from
-#'   \eqn{N(\mu_1,\Sigma_1)} and \eqn{N(\mu_2,\Sigma_2)} (no posterior
-#'   samples/`sample_posterior()` call needed -- `mu`/`Sigma` fully
-#'   characterize each Gaussian already), then `f_1`/`f_2` are estimated by a
-#'   diagonal Gaussian KDE on each simulated sample (see `.kde_bandwidth()`/
-#'   `.log_kde_eval()`). Noisier (Monte Carlo + KDE bias) and increasingly
-#'   unreliable as `d = length(mu1)` grows (the curse of dimensionality for
-#'   KDE) -- this is only reached when the exact formula does not apply.
-.ovl_mc_fallback <- function(mu1, mu2, Sigma1, Sigma2, n_mc) {
-  draws1 <- matrix(mvtnorm::rmvnorm(n_mc, mean = mu1, sigma = Sigma1), nrow = n_mc)
-  draws2 <- matrix(mvtnorm::rmvnorm(n_mc, mean = mu2, sigma = Sigma2), nrow = n_mc)
-
-  bw1 <- .kde_bandwidth(draws1)
-  bw2 <- .kde_bandwidth(draws2)
-
-  log_f1_at_1 <- .log_kde_eval(draws1, draws1, bw1)
-  log_f2_at_1 <- .log_kde_eval(draws1, draws2, bw2)
-  log_f1_at_2 <- .log_kde_eval(draws2, draws1, bw1)
-  log_f2_at_2 <- .log_kde_eval(draws2, draws2, bw2)
-
-  term1 <- mean(exp(pmin(0, log_f2_at_1 - log_f1_at_1)))
-  term2 <- mean(exp(pmin(0, log_f1_at_2 - log_f2_at_2)))
-  0.5 * (term1 + term2)
+.proportional_ratio <- function(Sigma1, Sigma2, tol = 1e-8) {
+  k <- which.max(abs(Sigma1))
+  r <- Sigma2[k] / Sigma1[k]
+  if (is.finite(r) && r > 0 && max(abs(Sigma2 - r * Sigma1)) <= tol * max(abs(Sigma2))) r else NA_real_
 }
 
 #' @title Group-Difference Metrics for BayesOmics Posteriors
@@ -98,24 +36,17 @@
 #' A \code{distance_metric} is a lightweight S3 object describing *which*
 #' pairwise divergence/distance to compute between two groups' Gaussian
 #' posteriors, without itself holding any data. Pass one to
-#' \code{\link{compute_group_diff}} (or, for sample-based metrics,
+#' \code{\link{compute_group_diff}} (or, for draw-based metrics,
 #' \code{\link{compute_group_diff_samples}}) to get a full group x group
 #' matrix of values.
 #'
-#' Three S3 generics drive the dispatch, each with a default method so a new
+#' Two S3 generics drive the dispatch, each with a default method so a new
 #' metric only needs to implement \code{evaluate_metric}:
 #' \describe{
-#'   \item{\code{evaluate_metric(metric, mu1, mu2, Sigma1, Sigma2, scale1, scale2, same_kernel, ...)}}{
+#'   \item{\code{evaluate_metric(metric, mu1, mu2, Sigma1, Sigma2, ...)}}{
 #'     Computes the metric's value for one ordered pair of groups. \code{mu1}/\code{mu2}
-#'     are the groups' posterior means (aligned by ID), \code{Sigma1}/\code{Sigma2}
-#'     their posterior covariances (from the internal \code{get_sigmak()} helper), \code{scale1}/\code{scale2}
-#'     the \code{n_obs + lambda_0} divisors from \code{\link{posterior_mean}},
-#'     and \code{same_kernel} whether the two groups share the same \code{kernel_key}.}
-#'   \item{\code{requires_shared_kernel(metric)}}{\code{TRUE} if the metric has
-#'     no valid formula at all unless the two groups share the same
-#'     \code{kernel_key} (no metric here needs this -- \code{\link{ovl_metric}}
-#'     instead switches internally to a Monte Carlo/KDE fallback when they
-#'     don't, see its own documentation). Defaults to \code{FALSE}.}
+#'     are the groups' posterior means (aligned by position), \code{Sigma1}/\code{Sigma2}
+#'     their posterior covariances (from \code{\link{get_sigmak}()}).}
 #'   \item{\code{is_symmetric_metric(metric)}}{\code{TRUE} if swapping the two
 #'     groups never changes the value (\code{\link{kl_metric}} and
 #'     \code{\link{mahalanobis_metric}} are not -- the latter is evaluated
@@ -124,27 +55,16 @@
 #' }
 #'
 #' @param metric A \code{distance_metric} object.
-#' @param mu1,mu2 Named numeric vectors, the two groups' posterior means (same IDs).
-#' @param Sigma1,Sigma2 The two groups' posterior covariance matrices (same ID order as \code{mu1}/\code{mu2}).
-#' @param scale1,scale2 The two groups' posterior scale (\code{n_obs + lambda_0}); \code{NULL} if unavailable.
-#' @param same_kernel Whether the two groups share the same \code{kernel_key}.
+#' @param mu1,mu2 Named numeric vectors, the two groups' posterior means (same positions).
+#' @param Sigma1,Sigma2 The two groups' posterior covariance matrices (same position order as \code{mu1}/\code{mu2}).
 #' @param ... Passed through by decorator metrics; unused by concrete metrics.
 #'
 #' @return \code{evaluate_metric()} returns a single numeric value.
-#'   \code{requires_shared_kernel()}/\code{is_symmetric_metric()} return a single logical.
+#'   \code{is_symmetric_metric()} returns a single logical.
 #' @export
-evaluate_metric <- function(metric, mu1, mu2, Sigma1, Sigma2, scale1 = NULL, scale2 = NULL, same_kernel = FALSE, ...) {
+evaluate_metric <- function(metric, mu1, mu2, Sigma1, Sigma2, ...) {
   UseMethod("evaluate_metric")
 }
-
-#' @rdname evaluate_metric
-#' @export
-requires_shared_kernel <- function(metric) {
-  UseMethod("requires_shared_kernel")
-}
-
-#' @export
-requires_shared_kernel.distance_metric <- function(metric) FALSE
 
 #' @rdname evaluate_metric
 #' @export
@@ -162,8 +82,8 @@ is_symmetric_metric.distance_metric <- function(metric) TRUE
 #' @title Mahalanobis Distance Metric
 #' @description The Mahalanobis distance between two groups' posterior means
 #'   under \eqn{\Sigma_1}: \eqn{D = \sqrt{(\mu_1-\mu_2)^\top\Sigma_1^{-1}(\mu_1-\mu_2)}}.
-#'   This is the same quantity \code{\link{calculate_group_overlaps}} computes
-#'   internally before converting it to an overlap coefficient. Asymmetric
+#'   It is the quantity that determines the Gaussian overlap when the covariances are
+#'   equal. Asymmetric
 #'   whenever \eqn{\Sigma_1 \neq \Sigma_2} -- swapping the two groups uses
 #'   \eqn{\Sigma_2^{-1}} instead, generally a different value -- so
 #'   \code{\link{compute_group_diff}} computes both directions separately
@@ -179,82 +99,57 @@ mahalanobis_metric <- function() {
 is_symmetric_metric.mahalanobis_metric <- function(metric) FALSE
 
 #' @export
-evaluate_metric.mahalanobis_metric <- function(metric, mu1, mu2, Sigma1, Sigma2, scale1 = NULL, scale2 = NULL, same_kernel = FALSE, ...) {
+evaluate_metric.mahalanobis_metric <- function(metric, mu1, mu2, Sigma1, Sigma2, ...) {
   delta <- mu1 - mu2
   inv1 <- chol_inv_jitter(Sigma1, pen_diag = 1e-6)
   sqrt(as.numeric(t(delta) %*% inv1 %*% delta))
 }
 
 #' @title Gaussian Overlapping Coefficient (OVL) Metric
-#' @description The overlapping coefficient between two groups' posteriors,
-#'   as used by \code{\link{calculate_group_overlaps}}. Same call in every
-#'   case: when the two groups share the same \code{kernel_key} (so
-#'   \eqn{\Sigma_2 = c\Sigma_1} for a scalar \eqn{c =
-#'   \mathrm{scale}_1/\mathrm{scale}_2}), the exact closed-form ratio is
-#'   used. Otherwise (e.g. \code{pooled = FALSE}, or two groups fit with
-#'   genuinely different kernels), there is no closed form -- the
-#'   log-likelihood-ratio boundary between the two Gaussians then has a
-#'   different weight per axis, not reducible to one (noncentral)
-#'   chi-squared variable -- so a Monte Carlo/KDE estimate is used
-#'   automatically instead (\code{.ovl_mc_fallback()}): \code{n_mc} draws
-#'   simulated directly from each group's \eqn{N(\mu,\Sigma)}, then the
-#'   two-sample identity \eqn{OVL = E_{f_1}[\min(1, f_2/f_1)] = E_{f_2}[\min(1,
-#'   f_1/f_2)]} with \eqn{f_1}/\eqn{f_2} estimated by a diagonal Gaussian KDE.
-#'   Noisier and increasingly unreliable as the number of shared IDs grows
-#'   (the curse of dimensionality for KDE) -- only reached when the exact
-#'   formula does not apply, so it never affects the pooled case.
-#' @param n_mc Number of Monte Carlo draws used by the KDE fallback (see
-#'   above); irrelevant (unused) whenever the two groups share a
-#'   \code{kernel_key}, since the exact formula applies then. Defaults to
-#'   \code{2000}.
+#' @description The overlapping coefficient \eqn{\int\min(f_1,f_2)\,dx} between two
+#'   groups' posteriors, in \eqn{[0, 1]} (1 = identical). It is defined for a
+#'   **single position** only (univariate analysis, or one position at a time):
+#'   the two posteriors are then univariate Gaussians
+#'   \eqn{N(\mu_1,\sigma_1^2)} and \eqn{N(\mu_2,\sigma_2^2)} and the overlap is
+#'   exact, whatever the variances. With equal variances it is
+#'   \eqn{2\Phi(-|\mu_1-\mu_2|/(2\sigma))}; otherwise the two densities cross at the
+#'   two roots of a quadratic and the overlap is the sum of the three
+#'   corresponding Gaussian probabilities.
+#'
+#'   With several positions the joint overlap collapses toward 0 as the number
+#'   of positions grows (every position must overlap at once), so it is
+#'   refused: use \code{\link{marginal_metric}(ovl_metric())} to average the
+#'   per-position overlaps, or the default of \code{\link{group_diff}}.
 #' @return A \code{distance_metric} object.
 #' @export
-ovl_metric <- function(n_mc = 2000) {
-  structure(list(n_mc = n_mc), class = c("ovl_metric", "distance_metric"))
+ovl_metric <- function() {
+  structure(list(), class = c("ovl_metric", "distance_metric"))
 }
 
 #' @export
-evaluate_metric.ovl_metric <- function(metric, mu1, mu2, Sigma1, Sigma2, scale1 = NULL, scale2 = NULL, same_kernel = FALSE, ...) {
-  if (!same_kernel) {
-    return(.ovl_mc_fallback(mu1, mu2, Sigma1, Sigma2, metric$n_mc))
+evaluate_metric.ovl_metric <- function(metric, mu1, mu2, Sigma1, Sigma2, ...) {
+  if (length(mu1) != 1) {
+    stop("ovl_metric() is only defined for a single position (", length(mu1), " given): use ",
+         "marginal_metric(ovl_metric()) to average the per-position overlaps, or ",
+         "normalised_metric(wasserstein_metric(), power = 0.5).", call. = FALSE)
   }
-  if (is.null(scale1) || is.null(scale2)) {
-    stop("ovl_metric() requires 'scale1' and 'scale2' (the posterior scale of each group) for the closed-form (same-kernel) case.")
+  s1 <- sqrt(as.numeric(Sigma1)); s2 <- sqrt(as.numeric(Sigma2))
+  m1 <- as.numeric(mu1);          m2 <- as.numeric(mu2)
+  if (isTRUE(all.equal(s1, s2, tolerance = 1e-10))) {
+    return(2 * stats::pnorm(-abs(m1 - m2) / (2 * s1)))
   }
-  d <- length(mu1)
-  delta <- mu1 - mu2
-  c_ratio <- scale1 / scale2
-
-  scale_rel_tol <- 1e-6
-  near_equal_scale <- isTRUE(scale1 == scale2) || abs(c_ratio - 1) < scale_rel_tol
-
-  if (near_equal_scale) {
-    if (!isTRUE(scale1 == scale2)) {
-      warning(sprintf(
-        paste0(
-          "ovl_metric: nearly identical scales (scale1 = %.6g, scale2 = %.6g, ratio = %.10f); the ",
-          "c != 1 formula is numerically unstable this close to c = 1, so they are treated as equal ",
-          "using the larger posterior covariance (smaller scale)."
-        ),
-        scale1, scale2, c_ratio
-      ))
-    }
-    Sigma_eq <- if (scale1 <= scale2) Sigma1 else Sigma2
-    inv_eq <- chol_inv_jitter(Sigma_eq, pen_diag = 1e-6)
-    D2 <- as.numeric(t(delta) %*% inv_eq %*% delta)
-    return(2 * stats::pnorm(-sqrt(D2) / 2))
-  }
-
-  inv1 <- chol_inv_jitter(Sigma1, pen_diag = 1e-6)
-  D2 <- as.numeric(t(delta) %*% inv1 %*% delta)
-  lambda1 <- D2 / (1 - c_ratio)^2
-  lambda2 <- c_ratio * D2 / (1 - c_ratio)^2
-  t_val <- (D2 - d * (1 - c_ratio) * log(c_ratio)) / (1 - c_ratio)^2
-  if (c_ratio < 1) {
-    stats::pchisq(c_ratio * t_val, df = d, ncp = lambda1) + 1 - stats::pchisq(t_val, df = d, ncp = lambda2)
-  } else {
-    stats::pchisq(t_val, df = d, ncp = lambda2) + 1 - stats::pchisq(c_ratio * t_val, df = d, ncp = lambda1)
-  }
+  # Roots of f1 = f2:  a x^2 - 2 b x + c = 0
+  a <- 1 / s1^2 - 1 / s2^2
+  b <- m1 / s1^2 - m2 / s2^2
+  c <- m1^2 / s1^2 - m2^2 / s2^2 - 2 * log(s2 / s1)
+  disc <- sqrt(max(b^2 - a * c, 0))
+  roots <- sort(c((b - disc) / a, (b + disc) / a))
+  # Between the roots the narrower density is the larger one; outside, the wider one.
+  narrow <- if (s1 < s2) list(m = m1, s = s1) else list(m = m2, s = s2)
+  wide   <- if (s1 < s2) list(m = m2, s = s2) else list(m = m1, s = s1)
+  inner  <- stats::pnorm(roots[2], wide$m, wide$s) - stats::pnorm(roots[1], wide$m, wide$s)
+  outer  <- stats::pnorm(roots[1], narrow$m, narrow$s) + stats::pnorm(roots[2], narrow$m, narrow$s, lower.tail = FALSE)
+  min(max(inner + outer, 0), 1)
 }
 
 #' @title Kullback-Leibler Divergence Metric
@@ -273,7 +168,7 @@ kl_metric <- function(direction = c("1to2", "2to1")) {
 is_symmetric_metric.kl_metric <- function(metric) FALSE
 
 #' @export
-evaluate_metric.kl_metric <- function(metric, mu1, mu2, Sigma1, Sigma2, scale1 = NULL, scale2 = NULL, same_kernel = FALSE, ...) {
+evaluate_metric.kl_metric <- function(metric, mu1, mu2, Sigma1, Sigma2, ...) {
   if (identical(metric$direction, "2to1")) {
     .kl_divergence(mu2, mu1, Sigma2, Sigma1)
   } else {
@@ -292,7 +187,7 @@ jeffreys_metric <- function() {
 }
 
 #' @export
-evaluate_metric.jeffreys_metric <- function(metric, mu1, mu2, Sigma1, Sigma2, scale1 = NULL, scale2 = NULL, same_kernel = FALSE, ...) {
+evaluate_metric.jeffreys_metric <- function(metric, mu1, mu2, Sigma1, Sigma2, ...) {
   .kl_divergence(mu1, mu2, Sigma1, Sigma2) + .kl_divergence(mu2, mu1, Sigma2, Sigma1)
 }
 
@@ -305,7 +200,7 @@ bhattacharyya_metric <- function() {
 }
 
 #' @export
-evaluate_metric.bhattacharyya_metric <- function(metric, mu1, mu2, Sigma1, Sigma2, scale1 = NULL, scale2 = NULL, same_kernel = FALSE, ...) {
+evaluate_metric.bhattacharyya_metric <- function(metric, mu1, mu2, Sigma1, Sigma2, ...) {
   Sigma_avg <- (Sigma1 + Sigma2) / 2
   delta <- mu1 - mu2
   inv_avg <- chol_inv_jitter(Sigma_avg, pen_diag = 1e-6)
@@ -325,17 +220,17 @@ hellinger_metric <- function() {
 }
 
 #' @export
-evaluate_metric.hellinger_metric <- function(metric, mu1, mu2, Sigma1, Sigma2, scale1 = NULL, scale2 = NULL, same_kernel = FALSE, ...) {
+evaluate_metric.hellinger_metric <- function(metric, mu1, mu2, Sigma1, Sigma2, ...) {
   db <- evaluate_metric(bhattacharyya_metric(), mu1, mu2, Sigma1, Sigma2)
   sqrt(1 - exp(-db))
 }
 
 #' @title Wasserstein-2 (Frechet) Distance Metric
 #' @description The 2-Wasserstein distance between two multivariate Gaussian
-#'   posteriors. When the two groups share the same \code{kernel_key} (so
-#'   \eqn{\Sigma_2 = c\Sigma_1}), a closed-form shortcut is used that avoids a
-#'   matrix square root entirely; the general eigendecomposition-based formula
-#'   is used otherwise.
+#'   posteriors. When the two covariances are proportional (as for groups sharing
+#'   a kernel and differing only by their number of replicates), a closed-form
+#'   shortcut avoids a matrix square root entirely; the general
+#'   eigendecomposition-based formula is used otherwise. Both give the same value.
 #' @return A \code{distance_metric} object.
 #' @export
 wasserstein_metric <- function() {
@@ -343,10 +238,10 @@ wasserstein_metric <- function() {
 }
 
 #' @export
-evaluate_metric.wasserstein_metric <- function(metric, mu1, mu2, Sigma1, Sigma2, scale1 = NULL, scale2 = NULL, same_kernel = FALSE, ...) {
+evaluate_metric.wasserstein_metric <- function(metric, mu1, mu2, Sigma1, Sigma2, ...) {
   mean_term <- sum((mu1 - mu2)^2)
-  if (same_kernel && !is.null(scale1) && !is.null(scale2)) {
-    c_ratio <- scale1 / scale2
+  c_ratio <- .proportional_ratio(Sigma1, Sigma2)
+  if (!is.na(c_ratio)) {
     return(sqrt(mean_term + (1 - sqrt(c_ratio))^2 * sum(diag(Sigma1))))
   }
   sqrt1 <- .matrix_sqrt_sym(Sigma1)
@@ -368,7 +263,7 @@ mean_diff_metric <- function() {
 }
 
 #' @export
-evaluate_metric.mean_diff_metric <- function(metric, mu1, mu2, Sigma1, Sigma2, scale1 = NULL, scale2 = NULL, same_kernel = FALSE, ...) {
+evaluate_metric.mean_diff_metric <- function(metric, mu1, mu2, Sigma1, Sigma2, ...) {
   mean(abs(mu1 - mu2))
 }
 
@@ -376,34 +271,30 @@ evaluate_metric.mean_diff_metric <- function(metric, mu1, mu2, Sigma1, Sigma2, s
 # Decorators: wrap a base metric to get a variant
 # =============================================================================
 
-#' @title Per-Feature-Normalized Metric
+#' @title Normalised Metric
 #' @description Divides a base metric's value by \eqn{d^{power}} (\eqn{d} =
-#'   number of shared IDs), turning a joint quantity into a per-feature rate
+#'   number of positions), turning a joint quantity into a per-feature rate
 #'   that stays roughly constant (rather than growing/collapsing) as \eqn{d}
 #'   changes under a constant per-feature effect. Forwards
-#'   \code{\link{requires_shared_kernel}}/\code{\link{is_symmetric_metric}} to
 #'   the wrapped metric.
 #' @param base A \code{distance_metric} object to normalize.
 #' @param power The exponent applied to \eqn{d} (e.g. \code{0.5} for \eqn{\sqrt d}, \code{1} for \eqn{d}).
 #' @return A \code{distance_metric} object.
 #' @export
-per_feature_metric <- function(base, power) {
+normalised_metric <- function(base, power) {
   if (!inherits(base, "distance_metric")) {
     stop("'base' must be a distance_metric object.")
   }
-  structure(list(base = base, power = power), class = c("per_feature_metric", "distance_metric"))
+  structure(list(base = base, power = power), class = c("normalised_metric", "distance_metric"))
 }
 
 #' @export
-requires_shared_kernel.per_feature_metric <- function(metric) requires_shared_kernel(metric$base)
+is_symmetric_metric.normalised_metric <- function(metric) is_symmetric_metric(metric$base)
 
 #' @export
-is_symmetric_metric.per_feature_metric <- function(metric) is_symmetric_metric(metric$base)
-
-#' @export
-evaluate_metric.per_feature_metric <- function(metric, mu1, mu2, Sigma1, Sigma2, scale1 = NULL, scale2 = NULL, same_kernel = FALSE, ...) {
+evaluate_metric.normalised_metric <- function(metric, mu1, mu2, Sigma1, Sigma2, ...) {
   d <- length(mu1)
-  base_val <- evaluate_metric(metric$base, mu1, mu2, Sigma1, Sigma2, scale1 = scale1, scale2 = scale2, same_kernel = same_kernel, ...)
+  base_val <- evaluate_metric(metric$base, mu1, mu2, Sigma1, Sigma2, ...)
   base_val / d^metric$power
 }
 
@@ -413,7 +304,6 @@ evaluate_metric.per_feature_metric <- function(metric, mu1, mu2, Sigma1, Sigma2,
 #'   \eqn{d}-dimensional posterior. This sidesteps metrics like
 #'   \code{\link{ovl_metric}} requiring *every* dimension to overlap
 #'   simultaneously, at the cost of losing joint (cross-ID correlation)
-#'   information. Forwards \code{\link{requires_shared_kernel}}/
 #'   \code{\link{is_symmetric_metric}} to the wrapped metric.
 #' @param base A \code{distance_metric} object to marginalize.
 #' @return A \code{distance_metric} object.
@@ -426,17 +316,14 @@ marginal_metric <- function(base) {
 }
 
 #' @export
-requires_shared_kernel.marginal_metric <- function(metric) requires_shared_kernel(metric$base)
-
-#' @export
 is_symmetric_metric.marginal_metric <- function(metric) is_symmetric_metric(metric$base)
 
 #' @export
-evaluate_metric.marginal_metric <- function(metric, mu1, mu2, Sigma1, Sigma2, scale1 = NULL, scale2 = NULL, same_kernel = FALSE, ...) {
+evaluate_metric.marginal_metric <- function(metric, mu1, mu2, Sigma1, Sigma2, ...) {
   ids <- names(mu1)
   vals <- vapply(ids, function(k) {
     evaluate_metric(metric$base, mu1[k], mu2[k], Sigma1[k, k, drop = FALSE], Sigma2[k, k, drop = FALSE],
-                     scale1 = scale1, scale2 = scale2, same_kernel = same_kernel, ...)
+                    ...)
   }, numeric(1))
   mean(vals)
 }
@@ -450,7 +337,6 @@ evaluate_metric.marginal_metric <- function(metric, mu1, mu2, Sigma1, Sigma2, sc
 #'   \code{\link{ovl_metric}} already computes \eqn{\int\min(f,g)\,dx} in
 #'   closed form, TVD is just \code{1 - } that value -- a thin decorator
 #'   around it rather than a new closed-form derivation. Forwards
-#'   \code{\link{requires_shared_kernel}}/\code{\link{is_symmetric_metric}} to
 #'   the wrapped metric.
 #' @param base A \code{distance_metric} object whose value is an overlap
 #'   coefficient (\code{\link{ovl_metric}} by default). Passing anything else
@@ -467,14 +353,11 @@ tvd_metric <- function(base = ovl_metric()) {
 }
 
 #' @export
-requires_shared_kernel.tvd_metric <- function(metric) requires_shared_kernel(metric$base)
-
-#' @export
 is_symmetric_metric.tvd_metric <- function(metric) is_symmetric_metric(metric$base)
 
 #' @export
-evaluate_metric.tvd_metric <- function(metric, mu1, mu2, Sigma1, Sigma2, scale1 = NULL, scale2 = NULL, same_kernel = FALSE, ...) {
-  1 - evaluate_metric(metric$base, mu1, mu2, Sigma1, Sigma2, scale1 = scale1, scale2 = scale2, same_kernel = same_kernel, ...)
+evaluate_metric.tvd_metric <- function(metric, mu1, mu2, Sigma1, Sigma2, ...) {
+  1 - evaluate_metric(metric$base, mu1, mu2, Sigma1, Sigma2, ...)
 }
 
 #' @title Fraction of Individually Significant Features
@@ -492,7 +375,7 @@ significant_fraction_metric <- function(threshold = 1.96) {
 }
 
 #' @export
-evaluate_metric.significant_fraction_metric <- function(metric, mu1, mu2, Sigma1, Sigma2, scale1 = NULL, scale2 = NULL, same_kernel = FALSE, ...) {
+evaluate_metric.significant_fraction_metric <- function(metric, mu1, mu2, Sigma1, Sigma2, ...) {
   ids <- names(mu1)
   var1 <- diag(Sigma1)[ids]
   var2 <- diag(Sigma2)[ids]
@@ -504,29 +387,37 @@ evaluate_metric.significant_fraction_metric <- function(metric, mu1, mu2, Sigma1
 # Driver
 # =============================================================================
 
+## Readable names of positions (from `results$positions` when available).
+#' @noRd
+.position_labels <- function(results, ids) {
+  pos <- results$positions
+  if (is.null(pos) || !all(c(".id", "label") %in% names(pos))) return(ids)
+  lab <- stats::setNames(pos$label, pos$.id)[ids]
+  ifelse(is.na(lab), ids, lab)
+}
+
 #' @title Compute a Pairwise Group-Difference Metric
 #'
 #' @description
-#' Generalizes \code{\link{calculate_group_overlaps}} to any
-#' \code{distance_metric}: for every pair of groups in \code{results},
-#' aligns their posterior means/covariances by shared ID and evaluates
-#' \code{metric} via \code{\link{evaluate_metric}}. Every metric requires the
-#' two groups being compared to share the same set of IDs (checked via
-#' \code{setequal}); metrics for which \code{\link{requires_shared_kernel}}
-#' is \code{TRUE} additionally require the two groups to share the same
-#' \code{kernel_key}.
+#' For every pair of groups in \code{results}, aligns their posterior
+#' means/covariances by position and evaluates \code{metric} via
+#' \code{\link{evaluate_metric}}. The two groups being compared must cover the same
+#' set of positions (an error naming the differing positions is raised otherwise).
 #'
-#' @param results A list, typically from \code{\link{posterior_mean}},
-#'   with elements \code{kernels} and \code{groups} (one entry per group,
-#'   each with \code{muk}, \code{id_to_input}, \code{kernel_key}, \code{scale}).
+#' @param results The object returned by \code{\link{posterior_mean}}.
 #' @param metric A \code{distance_metric} object, e.g.
-#'   \code{\link{ovl_metric}()}, \code{\link{kl_metric}()}, \code{\link{wasserstein_metric}()}.
+#'   \code{\link{wasserstein_metric}()}, \code{\link{kl_metric}()},
+#'   \code{\link{ovl_metric}()} (a single position only).
 #' @param max_groups_warn Emit a warning about the \eqn{O(G^2 d^3)} cost of
-#'   the underlying matrix inversions if the number of groups exceeds this. Defaults to \code{50}.
-#' @param max_dim_warn Emit the same warning if the number of shared IDs \eqn{d}
+#'   the underlying matrix operations if the number of groups exceeds this. Defaults to \code{50}.
+#' @param max_dim_warn Emit the same warning if the number of positions \eqn{d}
 #'   exceeds this. Defaults to \code{500}.
 #'
-#' @return A square matrix of metric values, one row/column per group. The
+#' @return With a \code{Feature} column in the data (a set of posteriors), a list named by
+#'   Feature of the matrices described next, with \code{$log} (see
+#'   \code{\link{print.bayesomics_diff_set}}); a group absent from a Feature gives \code{NA}
+#'   in its row and column. Otherwise, a square matrix of metric values, one row/column per
+#'   group. The
 #'   diagonal is each group's self-comparison value (computed via
 #'   \code{evaluate_metric}, so it is \code{1} for \code{\link{ovl_metric}}
 #'   and \code{0} for distance-like metrics, without special-casing). For
@@ -535,101 +426,80 @@ evaluate_metric.significant_fraction_metric <- function(metric, mu1, mu2, Sigma1
 #' @export
 #'
 #' @examples
-#' data <- simu_db(nb_id = 8, nb_group = 2, nb_sample = 5, diff_group = 5)
+#' data <- simu_db(nb_position = 8, nb_group = 2, nb_sample = 5, diff_group = 5)
 #' kern <- keRnel::variance_kernel(variance = 1) * keRnel::se_kernel(length_scale = 1)
 #' posterior <- posterior_mean(data, kern)
 #' compute_group_diff(posterior, mahalanobis_metric())
 compute_group_diff <- function(results, metric, max_groups_warn = 50, max_dim_warn = 500) {
+  if (inherits(results, "bayesomics_posterior_set")) {
+    if (!inherits(metric, "distance_metric")) {
+      stop("'metric' must be a distance_metric object (e.g. wasserstein_metric(), kl_metric(), ovl_metric()).",
+           call. = FALSE)
+    }
+    return(compare_posterior_set(results, function(p) compute_group_diff(p, metric, max_groups_warn, max_dim_warn)))
+  }
   if (!is.list(results) || !all(c("kernels", "groups") %in% names(results))) {
-    stop("'results' must be the list returned by posterior_mean() (with 'kernels' and 'groups').")
+    stop("'results' must be the object returned by posterior_mean().", call. = FALSE)
   }
   if (!inherits(metric, "distance_metric")) {
-    stop("'metric' must be a distance_metric object (e.g. ovl_metric(), kl_metric(), wasserstein_metric()).")
+    stop("'metric' must be a distance_metric object (e.g. wasserstein_metric(), kl_metric(), ovl_metric()).",
+         call. = FALSE)
   }
   groups      <- results$groups
   group_names <- names(groups)
   num_groups  <- length(group_names)
 
-  required_group_fields <- c("muk", "id_to_input", "kernel_key", "scale")
+  required_group_fields <- c("muk", "kernel_key", "scale")
   missing_fields <- vapply(groups, function(g) !all(required_group_fields %in% names(g)), logical(1))
   if (any(missing_fields)) {
-    stop(paste0(
-      "Each group in results$groups must contain 'muk', 'id_to_input', 'kernel_key' and 'scale'; ",
-      "missing in group(s): ", paste(group_names[missing_fields], collapse = ", "), "."
-    ))
+    stop("Each group in results$groups must contain 'muk', 'kernel_key' and 'scale'; ",
+         "missing in group(s): ", paste(group_names[missing_fields], collapse = ", "), ".", call. = FALSE)
   }
 
   if (num_groups >= 2) {
     d <- length(groups[[1]]$muk)
     if (num_groups > max_groups_warn || d > max_dim_warn) {
       warning(sprintf(
-        paste0(
-          "compute_group_diff: comparing %d groups with ~%d shared IDs requires ",
-          "up to %d matrix inversions of size %dx%d (cost is O(G^2 * d^3)); this may be slow."
-        ),
+        paste0("compute_group_diff: comparing %d groups with ~%d positions requires up to %d ",
+               "matrix operations of size %dx%d (cost is O(G^2 * d^3)); this may be slow."),
         num_groups, d, choose(num_groups, 2), d, d
-      ))
+      ), call. = FALSE)
     }
   }
 
   diff_matrix <- matrix(0, num_groups, num_groups)
   rownames(diff_matrix) <- colnames(diff_matrix) <- group_names
-
   if (num_groups == 0) return(diff_matrix)
 
   for (i in seq_len(num_groups)) {
     g <- groups[[i]]
     ids <- names(g$muk)
     Sigma <- get_sigmak(g, results$kernels)[ids, ids, drop = FALSE]
-    diff_matrix[i, i] <- evaluate_metric(metric, g$muk[ids], g$muk[ids], Sigma, Sigma,
-                                          scale1 = g$scale, scale2 = g$scale, same_kernel = TRUE)
+    diff_matrix[i, i] <- evaluate_metric(metric, g$muk[ids], g$muk[ids], Sigma, Sigma)
   }
-
   if (num_groups < 2) return(diff_matrix)
 
-  symmetric           <- is_symmetric_metric(metric)
-  needs_shared_kernel  <- requires_shared_kernel(metric)
-
+  symmetric <- is_symmetric_metric(metric)
   for (i in seq_len(num_groups - 1)) {
     for (j in (i + 1):num_groups) {
       group1 <- groups[[i]]
       group2 <- groups[[j]]
-
       ids1 <- names(group1$muk)
       ids2 <- names(group2$muk)
       if (!setequal(ids1, ids2)) {
-        stop(paste0(
-          "Groups '", group_names[i], "' and '", group_names[j], "' do not share the same set of IDs: ",
-          "only in '", group_names[i], "': [", paste(setdiff(ids1, ids2), collapse = ", "), "]; ",
-          "only in '", group_names[j], "': [", paste(setdiff(ids2, ids1), collapse = ", "), "]."
-        ))
+        show <- function(ids) paste(utils::head(.position_labels(results, ids), 5), collapse = "; ")
+        stop("Groups '", group_names[i], "' and '", group_names[j], "' do not share the same positions: ",
+             "only in '", group_names[i], "': [", show(setdiff(ids1, ids2)), "]; ",
+             "only in '", group_names[j], "': [", show(setdiff(ids2, ids1)), "].", call. = FALSE)
       }
-
-      same_kernel <- identical(group1$kernel_key, group2$kernel_key)
-      if (needs_shared_kernel && !same_kernel) {
-        stop(paste0(
-          "Groups '", group_names[i], "' and '", group_names[j], "' do not share the same kernel matrix ",
-          "(different sets of Input values). This metric requires both groups' posterior ",
-          "covariances to derive from the same raw kernel matrix, only scaled differently by 'scale'."
-        ))
-      }
-
       mu1    <- group1$muk[ids1]
       mu2    <- group2$muk[ids1]
       Sigma1 <- get_sigmak(group1, results$kernels)[ids1, ids1, drop = FALSE]
       Sigma2 <- get_sigmak(group2, results$kernels)[ids1, ids1, drop = FALSE]
 
-      val_ij <- evaluate_metric(metric, mu1, mu2, Sigma1, Sigma2,
-                                 scale1 = group1$scale, scale2 = group2$scale, same_kernel = same_kernel)
-      diff_matrix[group_names[i], group_names[j]] <- val_ij
-
-      if (symmetric) {
-        diff_matrix[group_names[j], group_names[i]] <- val_ij
-      } else {
-        val_ji <- evaluate_metric(metric, mu2, mu1, Sigma2, Sigma1,
-                                   scale1 = group2$scale, scale2 = group1$scale, same_kernel = same_kernel)
-        diff_matrix[group_names[j], group_names[i]] <- val_ji
-      }
+      val_ij <- evaluate_metric(metric, mu1, mu2, Sigma1, Sigma2)
+      diff_matrix[i, j] <- val_ij
+      diff_matrix[j, i] <- if (symmetric) val_ij else evaluate_metric(metric, mu2, mu1, Sigma2, Sigma1)
     }
   }
   diff_matrix
@@ -661,57 +531,57 @@ compute_group_diff <- function(results, metric, max_groups_warn = 50, max_dim_wa
   paste0(ctor, "(", paste(args, collapse = ", "), ")")
 }
 
-#' @title Compare Two Groups' Posteriors, with a Sensible Default Metric
+#' @title Compare the Groups of a Posterior, with a Sensible Default Metric
 #'
 #' @description
-#' A convenience wrapper around \code{\link{compute_group_diff}}. When
-#' \code{metric = NULL} (the default), the metric is chosen automatically
-#' from the number of shared IDs \code{d}: \code{\link{ovl_metric}()} for
-#' \code{d <= id_threshold} (still interpretable, not yet dimension-collapsed),
-#' or \code{\link{per_feature_metric}(\link{wasserstein_metric}(), power =
-#' 0.5)} otherwise -- a per-feature-normalized distance that keeps growing
-#' informatively with \code{d} instead of collapsing toward a degenerate
-#' value (see \code{dev/30_package_dev/distance_metrics/distance-metrics.Rmd}
-#' for the empirical study behind this choice, and the "Choice of metric"
-#' article). Supplying \code{metric} explicitly bypasses this choice
-#' entirely and behaves exactly like \code{\link{compute_group_diff}}.
+#' A convenience wrapper around \code{\link{compute_group_diff}}. By default the
+#' metric is \code{\link{normalised_metric}(\link{wasserstein_metric}(), power = 0.5)}:
+#' a per-position-normalised distance that keeps growing informatively with the
+#' number of positions instead of collapsing toward a degenerate value (see the
+#' "Choice of metric" article). Supply \code{metric} to use another one; the
+#' result then equals \code{\link{compute_group_diff}}.
 #'
-#' The returned matrix carries the metric actually used (as a label) and
-#' prints it above the matrix, so an auto-selected default is never silently
-#' invisible even if the result is stored and printed again later.
+#' The returned matrix carries the metric used (as a label) and prints it above
+#' the matrix, so the default is never silently invisible.
 #'
-#' @param results A list, typically from \code{\link{posterior_mean}}; see
-#'   \code{\link{compute_group_diff}}.
-#' @param metric A \code{distance_metric} object, or \code{NULL} (default) to
-#'   auto-select based on the number of shared IDs (see \code{id_threshold}).
-#' @param id_threshold The number of shared IDs at or below which
-#'   \code{\link{ovl_metric}()} is auto-selected (above it,
-#'   \code{per_feature_metric(wasserstein_metric(), power = 0.5)} is used
-#'   instead). Only used when \code{metric = NULL}. Defaults to \code{6}.
+#' @param results The object returned by \code{\link{posterior_mean}}.
+#' @param metric A \code{distance_metric} object, or \code{NULL} (default) for the
+#'   normalised Wasserstein distance.
 #' @param ... Forwarded to \code{\link{compute_group_diff}} (e.g.
 #'   \code{max_groups_warn}, \code{max_dim_warn}).
 #'
-#' @return A \code{group_diff_result} object: the same matrix
+#' @return With a \code{Feature} column in the data, a list named by Feature of the matrices
+#'   described next, with the metric label and \code{$log} (see
+#'   \code{\link{print.bayesomics_diff_set}}). Otherwise, a \code{group_diff_result} object: the same matrix
 #'   \code{\link{compute_group_diff}} returns (still usable as a plain
 #'   matrix, e.g. \code{result["g1", "g2"]}), with an extra
 #'   \code{"metric_label"} attribute and its own \code{print} method.
 #' @export
 #'
 #' @examples
-#' data <- simu_db(nb_id = 8, nb_group = 2, nb_sample = 5, diff_group = 5)
+#' data <- simu_db(nb_position = 8, nb_group = 2, nb_sample = 5, diff_group = 5)
 #' kern <- keRnel::variance_kernel(variance = 1) * keRnel::se_kernel(length_scale = 1)
 #' posterior <- posterior_mean(data, kern)
-#' group_diff(posterior)                # d = 8 > 6 -> per_feature_metric(wasserstein_metric(), power = 0.5)
-#' group_diff(posterior, ovl_metric())  # explicit metric, bypasses auto-selection
-group_diff <- function(results, metric = NULL, id_threshold = 6, ...) {
+#' group_diff(posterior)                    # normalised Wasserstein distance
+#' group_diff(posterior, kl_metric())       # explicit metric
+group_diff <- function(results, metric = NULL, ...) {
+  if (inherits(results, "bayesomics_posterior_set")) {
+    if (is.null(metric)) {
+      metric <- normalised_metric(wasserstein_metric(), power = 0.5)
+    } else if (!inherits(metric, "distance_metric")) {
+      stop("'metric' must be NULL or a distance_metric object (e.g. wasserstein_metric(), kl_metric(), ovl_metric()).",
+           call. = FALSE)
+    }
+    return(compare_posterior_set(results, function(p) compute_group_diff(p, metric, ...), .metric_label(metric)))
+  }
   if (!is.list(results) || !all(c("kernels", "groups") %in% names(results)) || length(results$groups) == 0) {
-    stop("'results' must be the list returned by posterior_mean() (with 'kernels' and 'groups').")
+    stop("'results' must be the object returned by posterior_mean().", call. = FALSE)
   }
   if (is.null(metric)) {
-    d <- length(results$groups[[1]]$muk)
-    metric <- if (d <= id_threshold) ovl_metric() else per_feature_metric(wasserstein_metric(), power = 0.5)
+    metric <- normalised_metric(wasserstein_metric(), power = 0.5)
   } else if (!inherits(metric, "distance_metric")) {
-    stop("'metric' must be NULL or a distance_metric object (e.g. ovl_metric(), kl_metric(), wasserstein_metric()).")
+    stop("'metric' must be NULL or a distance_metric object (e.g. wasserstein_metric(), kl_metric(), ovl_metric()).",
+         call. = FALSE)
   }
   mat <- compute_group_diff(results, metric, ...)
   attr(mat, "metric_label") <- .metric_label(metric)
