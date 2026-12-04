@@ -79,7 +79,7 @@ for the exact error raised when these conditions are not met.
 
 <div class="col d-flex">
 
-<a class="card w-100 p-3 text-decoration-none bo-card" href="https://terenceviellard.github.io/BayesOmics/articles/03_real_data.html"><img src="man/figures/home-load.png" alt="Simulate or load"><strong>1 -
+<a class="card w-100 p-3 text-decoration-none bo-card" href="https://terenceviellard.github.io/BayesOmics/articles/real_data.html"><img src="man/figures/home-load.png" alt="Simulate or load"><strong>1 -
 Simulate or load</strong><br><small>Build the long-format table from a
 simulation or your data.</small></a>
 
@@ -87,7 +87,7 @@ simulation or your data.</small></a>
 
 <div class="col d-flex">
 
-<a class="card w-100 p-3 text-decoration-none bo-card" href="https://terenceviellard.github.io/BayesOmics/articles/08_kernel_choice.html"><img src="man/figures/home-kernel.png" alt="Fit the kernel"><strong>2 -
+<a class="card w-100 p-3 text-decoration-none bo-card" href="https://terenceviellard.github.io/BayesOmics/articles/kernel_choice.html"><img src="man/figures/home-kernel.png" alt="Fit the kernel"><strong>2 -
 Fit the kernel</strong><br><small>Choose a kernel and learn its
 hyperparameters from the data.</small></a>
 
@@ -95,7 +95,7 @@ hyperparameters from the data.</small></a>
 
 <div class="col d-flex">
 
-<a class="card w-100 p-3 text-decoration-none bo-card" href="https://terenceviellard.github.io/BayesOmics/articles/05_multi_group.html"><img src="man/figures/home-compare.png" alt="Compare groups"><strong>3 -
+<a class="card w-100 p-3 text-decoration-none bo-card" href="https://terenceviellard.github.io/BayesOmics/articles/multi_group.html"><img src="man/figures/home-compare.png" alt="Compare groups"><strong>3 -
 Compare groups</strong><br><small>Posteriors and distances between them,
 for two groups or many.</small></a>
 
@@ -114,7 +114,7 @@ to its article.</small></a>
 New to the model? Read
 [Concepts](https://terenceviellard.github.io/BayesOmics/articles/concepts.html)
 first, then the [Basic
-pipeline](https://terenceviellard.github.io/BayesOmics/articles/01_basic_pipeline.html).
+pipeline](https://terenceviellard.github.io/BayesOmics/articles/basic_pipeline.html).
 The full function list is in the
 [Reference](https://terenceviellard.github.io/BayesOmics/reference/index.html).
 
@@ -139,9 +139,9 @@ CRAN dependencies: `mvtnorm`, `ggplot2`, `dplyr`, `gridExtra`.
 
 | Vignette | What you will find |
 |----|----|
-| [01 Basic pipeline](https://terenceviellard.github.io/BayesOmics/articles/01_basic_pipeline.html) | The complete two-group walkthrough - kernel choice, hyperparameter fitting, posterior computation, `group_diff()`. |
-| [05 More than two groups](https://terenceviellard.github.io/BayesOmics/articles/05_multi_group.html) | Reading a `group_diff()` matrix and `plot_multi_diff()` output for more than two groups (e.g. a dose-response design). |
-| [06 Interpreting scores](https://terenceviellard.github.io/BayesOmics/articles/06_interpret_scores.html) | Ranking many Features by their Wasserstein score, reading the distribution of scores and choosing a threshold. |
-| [07 Unequal sample sizes](https://terenceviellard.github.io/BayesOmics/articles/07_unequal_sample_size.html) | How unbalanced designs affect posterior width and the distance, and why the comparison remains valid with unequal sample sizes. |
-| [10 Several covariance structures](https://terenceviellard.github.io/BayesOmics/articles/10_block_diagonal.html) | One kernel per `Block` of positions, to mix smooth and rough regions in one analysis. |
+| [01 Basic pipeline](https://terenceviellard.github.io/BayesOmics/articles/basic_pipeline.html) | The complete two-group walkthrough - kernel choice, hyperparameter fitting, posterior computation, `group_diff()`. |
+| [05 More than two groups](https://terenceviellard.github.io/BayesOmics/articles/multi_group.html) | Reading a `group_diff()` matrix and `plot_multi_diff()` output for more than two groups (e.g. a dose-response design). |
+| [06 Interpreting scores](https://terenceviellard.github.io/BayesOmics/articles/interpret_scores.html) | Ranking many Features by their Wasserstein score, reading the distribution of scores and choosing a threshold. |
+| [07 Unequal sample sizes](https://terenceviellard.github.io/BayesOmics/articles/unequal_sample_size.html) | How unbalanced designs affect posterior width and the distance, and why the comparison remains valid with unequal sample sizes. |
+| [10 Several covariance structures](https://terenceviellard.github.io/BayesOmics/articles/covariance_structures.html) | One kernel per `Block` of positions, to mix smooth and rough regions in one analysis. |
 | [Troubleshooting](https://terenceviellard.github.io/BayesOmics/articles/troubleshooting.html) | Exact error messages you may encounter, what causes each of them, and the targeted fix. |

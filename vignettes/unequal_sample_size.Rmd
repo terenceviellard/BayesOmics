@@ -92,4 +92,4 @@ simulated effect places them.
 
 ## Related
 
-[Basic pipeline](01_basic_pipeline.html) -- [Comparing more than two groups](05_multi_group.html).
+[Basic pipeline](basic_pipeline.html) -- [Comparing more than two groups](multi_group.html).

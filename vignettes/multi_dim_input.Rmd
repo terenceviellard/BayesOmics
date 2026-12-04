@@ -111,4 +111,4 @@ across both dimensions, not just the first one.
 
 ## Related
 
-[Basic pipeline](01_basic_pipeline.html) -- [Using a kernel other than SE](08_kernel_choice.html).
+[Basic pipeline](basic_pipeline.html) -- [Using a kernel other than SE](kernel_choice.html).

@@ -43,18 +43,15 @@ compute_multi_diff <- function(draws) {
 
 #' @noRd
 compute_multi_diff_one <- function(draws) {
+  check_draws_columns(draws)
   groups <- sort(unique(draws$Group))
-  if (!all(c("Group", "Iter", "Draw") %in% names(draws))) {
-    stop("The following columns are missing: ",
-         paste(setdiff(c("Group", "Iter", "Draw"), names(draws)), collapse = ", "),
-         " (a table of draws comes from sample_posterior()).", call. = FALSE)
-  }
   if (length(groups) < 2) {
     stop("compute_multi_diff() requires at least two groups in 'draws'.", call. = FALSE)
   }
+  mats <- stats::setNames(lapply(groups, function(g) draws_matrix(draws, g)), groups)
 
   proba_rows <- lapply(utils::combn(groups, 2, simplify = FALSE), function(p) {
-    pair     <- paired_draws(draws, p[1], p[2])
+    pair     <- paired_draws(draws, p[1], p[2], mats)
     n_pos    <- ncol(pair$m1)
     counts   <- rowSums(pair$m1 > pair$m2)
     proba    <- tabulate(counts + 1, nbins = n_pos + 1) / nrow(pair$m1)

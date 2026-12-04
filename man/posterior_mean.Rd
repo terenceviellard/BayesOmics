@@ -52,7 +52,7 @@ named by position, shared by reference between groups with the same positions),
 \code{kernel_key}; \code{scale}, the divisor \eqn{N + \lambda_0} applied to the kernel
 matrix to get the posterior covariance; \code{n_obs}), \code{positions} (table of the
 positions with a readable \code{label}), \code{prior} (\code{mu_0}, \code{lambda_0}) and
-\code{kernel}. The internal \code{get_sigmak()} rebuilds the covariance of a group.
+\code{kernel}. \code{\link{get_sigmak}()} rebuilds the covariance of a group.
 }
 \description{
 Posterior distribution of the mean of every group, given a kernel:

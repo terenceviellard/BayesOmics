@@ -41,8 +41,8 @@ are optional:
 
 Column names are not case-sensitive. There is no identifier to build: a
 position is simply a combination of `Input` values.
-See [Basic pipeline](01_basic_pipeline.html) and
-[Real data](03_real_data.html).
+See [Basic pipeline](basic_pipeline.html) and
+[Real data](real_data.html).
 
 ## The kernel: encoding "close positions behave alike"
 
@@ -53,7 +53,7 @@ correlation decays smoothly with distance, at a rate set by its
 *variance* term sets the overall amplitude. These few numbers are the
 **hyperparameters**, and they are learned from the data by maximum
 likelihood (`fit_kernel()`), not chosen by hand.
-See [Kernel choice](08_kernel_choice.html).
+See [Kernel choice](kernel_choice.html).
 
 ## The posterior: what we believe about each group
 
@@ -63,8 +63,8 @@ profile) and a covariance (how uncertain each position is, and how
 uncertainties are tied together). Fewer replicates give a wider posterior;
 a shared kernel means groups are described by the same notion of closeness.
 `posterior_mean()` computes this in closed form.
-See [Pooled vs. non-pooled](04_pooled_vs_nonpooled.html) and
-[Unequal sample sizes](07_unequal_sample_size.html).
+See [Pooled vs. non-pooled](pooled_vs_nonpooled.html) and
+[Unequal sample sizes](unequal_sample_size.html).
 
 ## Comparing groups: a distance between posteriors
 
@@ -81,8 +81,8 @@ Two summaries cover most needs:
 
 OVL is intuitive but saturates near 0 once many positions are compared
 jointly; the normalised Wasserstein stays readable.
-See [Interpreting scores](06_interpret_scores.html) and
-[More than two groups](05_multi_group.html).
+See [Interpreting scores](interpret_scores.html) and
+[More than two groups](multi_group.html).
 
 ## Several Features: results indexed by Feature
 
@@ -96,7 +96,7 @@ The posterior involves a covariance matrix as large as the number of
 positions, and inverting it becomes costly. A **Block** column
 splits the positions into independent blocks, trading a little cross-block
 correlation for a much smaller problem per block.
-See [Several covariance structures](10_block_diagonal.html).
+See [Several covariance structures](covariance_structures.html).
 
 ## Assumptions to keep in mind
 
@@ -125,5 +125,5 @@ See [Several covariance structures](10_block_diagonal.html).
 
 ## Where next
 
-New to the package? Start with [Basic pipeline](01_basic_pipeline.html).
+New to the package? Start with [Basic pipeline](basic_pipeline.html).
 Something failing? See [Troubleshooting](troubleshooting.html).

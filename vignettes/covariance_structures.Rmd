@@ -146,4 +146,4 @@ almost diagonal.
 
 ## Related
 
-[Basic pipeline](01_basic_pipeline.html) -- [Comparing more than two groups](05_multi_group.html) -- [Kernel choice](08_kernel_choice.html).
+[Basic pipeline](basic_pipeline.html) -- [Comparing more than two groups](multi_group.html) -- [Kernel choice](kernel_choice.html).

@@ -112,4 +112,4 @@ every other pair leans toward one extreme, matching the heatmap above.
 
 ## Related
 
-[Basic pipeline](01_basic_pipeline.html) -- [Pooled vs. non-pooled fitting](04_pooled_vs_nonpooled.html) -- [Several covariance structures](10_block_diagonal.html) (for many positions).
+[Basic pipeline](basic_pipeline.html) -- [Pooled vs. non-pooled fitting](pooled_vs_nonpooled.html) -- [Several covariance structures](covariance_structures.html) (for many positions).

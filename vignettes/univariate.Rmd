@@ -70,4 +70,4 @@ plot_posterior_overlap(samples, group1 = "Control", group2 = "Treatment")
 
 ## Related
 
-[Basic pipeline](01_basic_pipeline.html) (the general case with an input) -- [Pooled vs. non-pooled fitting](04_pooled_vs_nonpooled.html).
+[Basic pipeline](basic_pipeline.html) (the general case with an input) -- [Pooled vs. non-pooled fitting](pooled_vs_nonpooled.html).

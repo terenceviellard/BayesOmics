@@ -155,6 +155,10 @@ evaluate_sample_metric.sliced_wasserstein_metric <- function(metric, draws1, dra
 #' draws <- sample_posterior(posterior, n = 300)
 #' compute_group_diff_samples(draws, energy_metric())
 compute_group_diff_samples <- function(draws, metric) {
+  if (!inherits(metric, "sample_metric")) {
+    stop("'metric' must be a sample_metric object (e.g. energy_metric(), mmd_metric(), sliced_wasserstein_metric()).",
+         call. = FALSE)
+  }
   by_feature <- split_draws_by_feature(draws)
   if (!is.null(by_feature)) {
     return(over_features(by_feature, function(d) compute_group_diff_samples_one(d, metric), "bayesomics_diff_set"))
@@ -164,24 +168,17 @@ compute_group_diff_samples <- function(draws, metric) {
 
 #' @noRd
 compute_group_diff_samples_one <- function(draws, metric) {
-  if (!all(c("Group", "Iter", "Draw") %in% names(draws))) {
-    stop("The following columns are missing: ",
-         paste(setdiff(c("Group", "Iter", "Draw"), names(draws)), collapse = ", "),
-         " (a table of draws comes from sample_posterior()).", call. = FALSE)
-  }
-  if (!inherits(metric, "sample_metric")) {
-    stop("'metric' must be a sample_metric object (e.g. energy_metric(), mmd_metric(), sliced_wasserstein_metric()).",
-         call. = FALSE)
-  }
+  check_draws_columns(draws)
 
   groups     <- sort(unique(draws$Group))
   num_groups <- length(groups)
   diff_matrix <- matrix(0, num_groups, num_groups)
   rownames(diff_matrix) <- colnames(diff_matrix) <- groups
   if (num_groups < 2) return(diff_matrix)
+  mats <- stats::setNames(lapply(groups, function(g) draws_matrix(draws, g)), groups)
 
   for (p in utils::combn(groups, 2, simplify = FALSE)) {
-    pair <- paired_draws(draws, p[1], p[2])
+    pair <- paired_draws(draws, p[1], p[2], mats)
     val  <- evaluate_sample_metric(metric, pair$m1, pair$m2)
     diff_matrix[p[1], p[2]] <- val
     diff_matrix[p[2], p[1]] <- val

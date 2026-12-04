@@ -46,7 +46,7 @@
 #'   \item{\code{evaluate_metric(metric, mu1, mu2, Sigma1, Sigma2, ...)}}{
 #'     Computes the metric's value for one ordered pair of groups. \code{mu1}/\code{mu2}
 #'     are the groups' posterior means (aligned by position), \code{Sigma1}/\code{Sigma2}
-#'     their posterior covariances (from the internal \code{get_sigmak()} helper).}
+#'     their posterior covariances (from \code{\link{get_sigmak}()}).}
 #'   \item{\code{is_symmetric_metric(metric)}}{\code{TRUE} if swapping the two
 #'     groups never changes the value (\code{\link{kl_metric}} and
 #'     \code{\link{mahalanobis_metric}} are not -- the latter is evaluated

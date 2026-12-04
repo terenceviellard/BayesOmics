@@ -137,12 +137,18 @@ draw_row_ids <- function(draws) {
 #' @details The draws of one group as an `Iter x position` matrix (rows named by `Iter`,
 #'   columns by the internal position id, in the order of the input values). Built from
 #'   the `Iter` and input columns, so it does not depend on the row order of `draws`.
-draws_matrix <- function(draws, group) {
+check_draws_columns <- function(draws) {
   needed <- c("Group", "Iter", "Draw")
   if (!all(needed %in% names(draws))) {
     stop("The following columns are missing: ", paste(setdiff(needed, names(draws)), collapse = ", "),
          " (a table of draws comes from sample_posterior()).", call. = FALSE)
   }
+  invisible(draws)
+}
+
+#' @noRd
+draws_matrix <- function(draws, group) {
+  check_draws_columns(draws)
   sub <- draws[draws$Group == group, , drop = FALSE]
   if (!nrow(sub)) stop("No draws for group '", group, "'.", call. = FALSE)
   pos   <- draw_positions(sub)
@@ -157,14 +163,17 @@ draws_matrix <- function(draws, group) {
 }
 
 #' @noRd
-#' @details The draws of two groups as two matrices with the same rows (`Iter`) and
+#' @details `mats`: the draws matrices of all the groups (a list named by group, from
+#'   `draws_matrix()`), to build each of them once when many pairs are compared.
+#'   The draws of two groups as two matrices with the same rows (`Iter`) and
 #'   columns (positions), after checking that both groups cover the same positions and the
 #'   same `Iter` values.
-paired_draws <- function(draws, g1, g2) {
-  m1 <- draws_matrix(draws, g1)
-  m2 <- draws_matrix(draws, g2)
-  lab <- stats::setNames(draw_positions(draws)$label, draw_positions(draws)$.id)
+paired_draws <- function(draws, g1, g2, mats = NULL) {
+  m1 <- if (is.null(mats)) draws_matrix(draws, g1) else mats[[g1]]
+  m2 <- if (is.null(mats)) draws_matrix(draws, g2) else mats[[g2]]
   if (!setequal(colnames(m1), colnames(m2))) {
+    pos <- draw_positions(draws)   # the labels are only needed for this message
+    lab <- stats::setNames(pos$label, pos$.id)
     show <- function(ids) paste(utils::head(lab[ids], 5), collapse = "; ")
     stop("Groups '", g1, "' and '", g2, "' do not share the same positions: only in '", g1, "': [",
          show(setdiff(colnames(m1), colnames(m2))), "]; only in '", g2, "': [",

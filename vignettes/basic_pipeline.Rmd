@@ -131,4 +131,4 @@ effect at nearly every position.
 
 ## Related
 
-[Univariate mode](02_univariate.html) (no covariate at all) -- [Pooled vs. non-pooled fitting](04_pooled_vs_nonpooled.html) (one kernel per group) -- [Comparing more than two groups](05_multi_group.html).
+[Univariate mode](univariate.html) (no covariate at all) -- [Pooled vs. non-pooled fitting](pooled_vs_nonpooled.html) (one kernel per group) -- [Comparing more than two groups](multi_group.html).
