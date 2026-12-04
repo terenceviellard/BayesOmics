@@ -1,6 +1,6 @@
 Package: BayesOmics
 Title: Bayesian Differential Analysis for Omics Data
-Version: 0.0.0.9000
+Version: 0.1.0
 Authors@R:
     person("Terence", "Viellard", , "terence.viellard@gmx.fr", role = c("aut", "cre"))
 Description: Bayesian differential analysis for omics data. The correlation structure is captured by a kernel. Users need to choose a kernel, optimize the hyperparameters, and then use the correlation matrix computed by this kernel in the analysis.
