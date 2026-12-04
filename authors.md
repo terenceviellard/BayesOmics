@@ -7,7 +7,7 @@
 ## Citation
 
 Source:
-[`DESCRIPTION`](https://github.com/terenceviellard/BayesOmics/blob/v0.1.0/DESCRIPTION)
+[`DESCRIPTION`](https://github.com/terenceviellard/BayesOmics/blob/main/DESCRIPTION)
 
 Viellard T (2026). *BayesOmics: Bayesian Differential Analysis for Omics
 Data*. R package version 0.1.0,
