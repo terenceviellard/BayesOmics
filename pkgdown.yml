@@ -2,21 +2,20 @@ pandoc: 3.8.3
 pkgdown: 2.2.1
 pkgdown_sha: ~
 articles:
-  01_basic_pipeline: 01_basic_pipeline.html
-  02_univariate: 02_univariate.html
-  03_real_data: 03_real_data.html
-  04_pooled_vs_nonpooled: 04_pooled_vs_nonpooled.html
-  05_multi_group: 05_multi_group.html
-  06_metric_choice: 06_metric_choice.html
-  07_unequal_sample_size: 07_unequal_sample_size.html
-  08_kernel_choice: 08_kernel_choice.html
-  09_multi_dim_input: 09_multi_dim_input.html
-  10_block_diagonal: 10_block_diagonal.html
-  11_performance: 11_performance.html
+  basic_pipeline: basic_pipeline.html
   concepts: concepts.html
+  covariance_structures: covariance_structures.html
   gallery: gallery.html
+  interpret_scores: interpret_scores.html
+  kernel_choice: kernel_choice.html
+  multi_dim_input: multi_dim_input.html
+  multi_group: multi_group.html
+  pooled_vs_nonpooled: pooled_vs_nonpooled.html
+  real_data: real_data.html
   troubleshooting: troubleshooting.html
-last_built: 2026-11-27T15:33Z
+  unequal_sample_size: unequal_sample_size.html
+  univariate: univariate.html
+last_built: 2026-12-04T09:59Z
 urls:
   reference: https://terenceviellard.github.io/BayesOmics/reference
   article: https://terenceviellard.github.io/BayesOmics/articles

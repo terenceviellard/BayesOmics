@@ -16,12 +16,9 @@ exactly what you would see in your own console.
 
 ``` r
 
-data <- simu_db(nb_id = 20)
+data <- simu_db(nb_position = 20)
 kern <- variance_kernel(variance = 0.01) * se_kernel(length_scale = 0.01)
-opt  <- fit_kernel(kern, data, prior_mean = 0, prior_cov = 1, max_iter = 1)
-#> Warning in fit_kernel(kern, data, prior_mean = 0, prior_cov = 1, max_iter = 1):
-#> L-BFGS-B did not converge (code 1). Results may be unreliable. Consider
-#> increasing max_iter or adjusting pen_diag.
+opt  <- fit_kernel(data, kern, mu_0 = 0, lambda_0 = 1, max_iter = 1)[["Feature_1"]]
 ```
 
 **Cause:** L-BFGS-B stopped before satisfying its convergence criterion
@@ -39,126 +36,138 @@ optimizer’s status as attributes:
 attr(opt, "convergence")  # 0 means success
 #> [1] 1
 attr(opt, "value")        # final (negative log-likelihood) objective value
-#> [1] 1025.449
+#> [1] 899680.4
 ```
 
-## Groups do not share the same set of IDs
+## Groups do not share the same positions
 
 ``` r
 
-bad_results <- list(
-  kernels = list(k = diag(2)),
-  groups  = list(
-    A = list(muk = c(ID_1 = 0, ID_2 = 1), id_to_input = c(ID_1 = 1, ID_2 = 2), kernel_key = "k", scale = 1),
-    B = list(muk = c(ID_1 = 0, ID_3 = 1), id_to_input = c(ID_1 = 1, ID_3 = 2), kernel_key = "k", scale = 1)
-  )
+data_pos <- data.frame(
+  Group  = rep(c("A", "B"), each = 6),
+  Sample = rep(rep(1:2, each = 3), 2),
+  Input  = c(1:3, 1:3, 2:4, 2:4),   # group A at 1-3, group B at 2-4
+  Output = c(0.1, 0.4, 0.2, 0.3, 0.2, 0.5, 1.1, 1.4, 1.2, 1.3, 1.2, 1.5)
 )
-group_diff(bad_results)
-#> Error in `kern_mat[input_keys, input_keys, drop = FALSE]`:
-#> ! no 'dimnames' attribute for array
+posterior <- posterior_mean(data_pos, se_kernel(length_scale = 1) + white_noise_kernel(noise = 1))
+group_diff(posterior)
+#> Error:
+#> ! Groups 'A' and 'B' do not share the same positions: only in 'A': [Input=1]; only in 'B': [Input=4].
 ```
 
 **Cause:**
 [`group_diff()`](https://terenceviellard.github.io/BayesOmics/reference/group_diff.md)
-(like every group-comparison function) compares two groups ID by ID; it
-requires every group to be measured on the exact same set of IDs.
+(like every group-comparison function) compares two groups position by
+position; it requires every group to be measured at the exact same
+positions (the same `Input` values). The message lists the positions
+found in only one group.
 
-**Fix:** restrict the comparison to groups that share all their IDs, or
-make sure your input data frame has one row per (ID, Group, Sample) for
-every ID in every group before calling
+**Fix:** restrict the data to the positions the groups share, or measure
+the missing ones, before calling
 [`posterior_mean()`](https://terenceviellard.github.io/BayesOmics/reference/posterior_mean.md).
 
-## Groups do not share the same kernel matrix (no longer an error for OVL)
-
-Two groups can have different sets of `Input` values (e.g. different
-genomic positions), or be fitted with genuinely different kernels (e.g.
-`posterior_mean(pooled = FALSE)`), so their posterior covariances don’t
-derive from the same raw kernel matrix.
-[`ovl_metric()`](https://terenceviellard.github.io/BayesOmics/reference/ovl_metric.md)
-(and therefore
-[`group_diff()`](https://terenceviellard.github.io/BayesOmics/reference/group_diff.md)/[`calculate_group_overlaps()`](https://terenceviellard.github.io/BayesOmics/reference/calculate_group_overlaps.md))
-handles this automatically: it uses the exact closed-form formula when
-the two groups do share one kernel matrix, and falls back to a Monte
-Carlo/KDE estimate otherwise – no error, no metric to switch by hand.
-See
-[`?ovl_metric`](https://terenceviellard.github.io/BayesOmics/reference/ovl_metric.md)
-for how that fallback works and its accuracy tradeoff (noisier, and
-increasingly unreliable as the number of shared IDs grows).
-
-A custom metric can still opt into the strict behavior by defining its
-own
-[`requires_shared_kernel()`](https://terenceviellard.github.io/BayesOmics/reference/evaluate_metric.md)
-method returning `TRUE`;
-[`compute_group_diff()`](https://terenceviellard.github.io/BayesOmics/reference/compute_group_diff.md)
-then errors for that metric specifically when the two groups don’t share
-a kernel matrix, with no fallback.
-
-See [04 Pooled
-vs. non-pooled](https://terenceviellard.github.io/BayesOmics/articles/04_pooled_vs_nonpooled.md)
-for when `pooled = FALSE` produces this on purpose, and [06 Choosing a
-metric](https://terenceviellard.github.io/BayesOmics/articles/06_metric_choice.md)
-for why the OVL fallback exists and its accuracy/cost tradeoff in more
-detail.
-
-## Each ID must map to a single Input value within its group
+## Several rows for the same replicate and position
 
 ``` r
 
-data_bad <- data.frame(
-  ID     = c("ID_1", "ID_1"),
+data_dup <- data.frame(
   Group  = "A",
-  Output = c(0, 0),
-  Input  = c(5, 6)  # same ID, two different Input values
+  Sample = c(1, 1, 2, 2),
+  Input  = c(5, 5, 6, 6),   # position 5 twice for replicate 1
+  Output = c(0, 1, 0, 1)
 )
-posterior_mean(data_bad, se_kernel(length_scale = 1))
-#> Error in `purrr::map()`:
-#> ℹ In index: 1.
-#> Caused by error in `input_matrix_by_id()`:
-#> ! Duplicated 'Input_ID' value '1' for observation 'ID_1' (key columns: ID).
+posterior_mean(data_dup, se_kernel(length_scale = 1) + white_noise_kernel(noise = 1))
+#> Error:
+#> ! Several rows for the same (Group, Sample, position): is an input column missing, or are Sample labels reused within a group?
 ```
 
-**Cause:** within a single group, `ID` must uniquely determine `Input`
-(e.g. one CpG site cannot sit at two different genomic positions in the
-same condition). This usually comes from a data-cleaning issue –
-duplicated rows, or an `ID` reused across two physically different
-positions.
+**Cause:** within a group, a replicate (`Sample`) can have only one row
+per position. This usually comes from duplicated rows, `Sample` labels
+reused for different replicates of the same group, or a missing input
+column (e.g. two covariates but only one `Input_<name>` column given).
 
-**Fix:** check for duplicate/inconsistent `(Group, ID)` rows in your
-input data frame with `dplyr::distinct(data, Group, ID, Input)` and
-resolve the inconsistency before calling
-[`posterior_mean()`](https://terenceviellard.github.io/BayesOmics/reference/posterior_mean.md).
+**Fix:** check for duplicated `(Group, Sample, Input)` rows, e.g. with
+`data[duplicated(data[c("Group", "Sample", "Input")]), ]`, and make the
+`Sample` labels unique within each group.
 
-## Group has IDs with different numbers of observations
+## Incomplete replicates
 
 ``` r
 
-data_uneven <- data.frame(
-  ID     = c("ID_1", "ID_1", "ID_2"),
+data_incomplete <- data.frame(
   Group  = "A",
-  Sample = c(1, 2, 1),
-  Output = c(0, 1, 0),
-  Input  = c(5, 5, 6)
+  Sample = c(1, 2, 1),   # replicate 2 misses position 6
+  Input  = c(5, 5, 6),
+  Output = c(0, 1, 0)
 )
-posterior_mean(data_uneven, se_kernel(length_scale = 1))
-#> Error in `purrr::map_int()`:
-#> ℹ In index: 1.
-#> Caused by error in `.f()`:
-#> ! Group 'A' has IDs with different numbers of observations (1, 2); posterior_mean() requires every ID within a group to have the same number of observations.
+posterior_mean(data_incomplete, se_kernel(length_scale = 1) + white_noise_kernel(noise = 1))
+#> Error:
+#> ! Incomplete replicates (some positions missing): A / 2. Complete them or use incomplete = "drop" to remove them.
 ```
 
-**Cause:**
-[`posterior_mean()`](https://terenceviellard.github.io/BayesOmics/reference/posterior_mean.md)
-uses a single observation count per group (the posterior `scale` is
-`n_obs + lambda_0`); it requires every ID within a group to have the
-same number of replicate samples.
+**Cause:** the posterior uses one replicate count per group, so every
+replicate of a group must be measured at every position of that group.
 
-**Fix:** make sure every ID in a group has the same number of `Sample`
-rows – e.g. by filling in missing replicates or subsetting to a balanced
-design. See [07 Unequal sample
-sizes](https://terenceviellard.github.io/BayesOmics/articles/07_unequal_sample_size.md)
+**Fix:** complete the missing rows, or let BayesOmics drop the
+incomplete replicates with `incomplete = "drop"` (the print of the
+posterior then says how many were removed):
+
+``` r
+
+posterior_mean(data_incomplete, se_kernel(length_scale = 1) + white_noise_kernel(noise = 1),
+               incomplete = "drop")
+#> <BayesOmics posterior> 1 group(s), 2 position(s), 1 kernel matrix/matrices
+#> 
+#> -- Group A (2 position(s), 1 replicate(s)) --
+#> Posterior mean:
+#> Input=5 Input=6 
+#>       0       0 
+#> Posterior covariance:
+#>         Input=5 Input=6
+#> Input=5   1.000   0.303
+#> Input=6   0.303   1.000
+```
+
+See [07 Unequal sample
+sizes](https://terenceviellard.github.io/BayesOmics/articles/unequal_sample_size.md)
 for designs with different replicate counts *across* groups (which is
-supported), as opposed to across IDs *within* the same group (which is
-not).
+supported), as opposed to across positions *within* the same group
+(which is not).
+
+## Missing or non-finite values
+
+`Output` and the `Input` columns must be finite numbers: a missing value
+is an error that names the column. Remove those rows first,
+e.g. `data[!is.na(data$Output), ]`.
+
+## A Feature fails but the others do not
+
+With a `Feature` column, an error in one Feature (a constant output, an
+incomplete replicate…) does not stop the others: it is recorded in
+`$log` and the Feature is absent from the result.
+
+``` r
+
+data_feat <- data.frame(
+  Feature = rep(c("f1", "f2"), each = 4),
+  Group   = rep(c("A", "B"), 4),
+  Sample  = rep(1:2, each = 2, times = 2),
+  Input   = rep(c(1, 2), each = 4),
+  Output  = c(0.1, 1.2, 0.3, 1.1, 5, 5, 5, 5)   # f2 is constant: no variance to fit
+)
+posterior <- suppressWarnings(posterior_mean(data_feat))
+posterior$log
+#>   Feature Block    type
+#> 1      f1  <NA> warning
+#> 2      f2  <NA> warning
+#> 3      f2  <NA>   error
+#>                                                                                                                        message
+#> 1 Only 4 replicate(s) for all groups (below df_warn = 8): the variance estimate will be imprecise -- consider more replicates.
+#> 2 Only 4 replicate(s) for all groups (below df_warn = 8): the variance estimate will be imprecise -- consider more replicates.
+#> 3                         Zero variance for all groups: every 'Output' equals mu_0, so the noise variance cannot be estimated.
+```
+
+Check `$log` after any run on several Features.
 
 ## Matrix could not be made positive-definite
 
@@ -171,28 +180,17 @@ combined with a very large kernel length scale.
 **Fix:** increase `pen_diag`, reduce the kernel’s length scale, or check
 for near-duplicate `Input` values in your data.
 
-## Empty groups
-
-**Cause:** a `Group` value in your data has no `ID` or no `Input` value
-associated with it – usually an artefact of filtering the data frame
-before calling
-[`posterior_mean()`](https://terenceviellard.github.io/BayesOmics/reference/posterior_mean.md).
-
-**Fix:** drop unused factor levels / filter out the offending rows
-before fitting,
-e.g. `data <- droplevels(data[data$Group %in% kept_groups, ])`.
-
 ## Go further
 
 | Vignette | What you will find |
 |----|----|
-| [01 Basic pipeline](https://terenceviellard.github.io/BayesOmics/articles/01_basic_pipeline.md) | The complete two-group walkthrough – kernel choice, hyperparameter fitting, posterior computation, [`group_diff()`](https://terenceviellard.github.io/BayesOmics/reference/group_diff.md). Start here for the full model pipeline. |
-| [02 Univariate mode](https://terenceviellard.github.io/BayesOmics/articles/02_univariate.md) | Comparing two groups with no feature axis at all (a single scalar per replicate). |
-| [04 Pooled vs. non-pooled](https://terenceviellard.github.io/BayesOmics/articles/04_pooled_vs_nonpooled.md) | Fitting one shared kernel vs. one independent kernel per group – and exactly when that makes two groups stop sharing a kernel matrix (see above). |
-| [05 More than two groups](https://terenceviellard.github.io/BayesOmics/articles/05_multi_group.md) | Reading a [`group_diff()`](https://terenceviellard.github.io/BayesOmics/reference/group_diff.md) matrix and [`plot_multi_diff()`](https://terenceviellard.github.io/BayesOmics/reference/plot_multi_diff.md) output for more than two groups. |
-| [06 Choosing a metric](https://terenceviellard.github.io/BayesOmics/articles/06_metric_choice.md) | Why the joint OVL saturates as the number of features grows, when to prefer per-feature Wasserstein instead, and the logic [`group_diff()`](https://terenceviellard.github.io/BayesOmics/reference/group_diff.md) automates. |
-| [08 Kernel choice](https://terenceviellard.github.io/BayesOmics/articles/08_kernel_choice.md) | Choosing a kernel other than Squared Exponential. |
-| [07 Unequal sample sizes](https://terenceviellard.github.io/BayesOmics/articles/07_unequal_sample_size.md) | How unbalanced designs (different replicate counts *per group*) affect posterior width and the final comparison, and why it remains valid even with strongly unequal counts. |
-| [09 Multi-dimensional input](https://terenceviellard.github.io/BayesOmics/articles/09_multi_dim_input.md) | `Input` with more than one dimension (`Input_ID`), and why the fit code needs no change. |
-| [10 Block-diagonal partition](https://terenceviellard.github.io/BayesOmics/articles/10_block_diagonal.md) | Scaling up to many features via a block-diagonal partition ([`fit_block_posterior()`](https://terenceviellard.github.io/BayesOmics/reference/fit_block_posterior.md)). |
-| [03 Real data](https://terenceviellard.github.io/BayesOmics/articles/03_real_data.md) | Reshaping a real dataset (not a simulation) into the BayesOmics long format, including a ready-to-use AI-assistant prompt. |
+| [01 Basic pipeline](https://terenceviellard.github.io/BayesOmics/articles/basic_pipeline.md) | The complete two-group walkthrough – kernel choice, hyperparameter fitting, posterior computation, [`group_diff()`](https://terenceviellard.github.io/BayesOmics/reference/group_diff.md). Start here for the full model pipeline. |
+| [02 Univariate mode](https://terenceviellard.github.io/BayesOmics/articles/univariate.md) | Comparing two groups with no input at all (a single scalar per replicate). |
+| [04 Pooled vs. non-pooled](https://terenceviellard.github.io/BayesOmics/articles/pooled_vs_nonpooled.md) | Fitting one shared kernel vs. one independent kernel per group. |
+| [05 More than two groups](https://terenceviellard.github.io/BayesOmics/articles/multi_group.md) | Reading a [`group_diff()`](https://terenceviellard.github.io/BayesOmics/reference/group_diff.md) matrix and [`plot_multi_diff()`](https://terenceviellard.github.io/BayesOmics/reference/plot_multi_diff.md) output for more than two groups. |
+| [06 Interpreting scores](https://terenceviellard.github.io/BayesOmics/articles/interpret_scores.md) | Ranking many Features by their Wasserstein score, reading the distribution of scores and choosing a threshold. |
+| [08 Kernel choice](https://terenceviellard.github.io/BayesOmics/articles/kernel_choice.md) | Choosing a kernel other than Squared Exponential. |
+| [07 Unequal sample sizes](https://terenceviellard.github.io/BayesOmics/articles/unequal_sample_size.md) | How unbalanced designs (different replicate counts *per group*) affect posterior width and the final comparison, and why it remains valid even with strongly unequal counts. |
+| [09 Multi-dimensional input](https://terenceviellard.github.io/BayesOmics/articles/multi_dim_input.md) | Several `Input_<name>` columns, and why the fit code needs no change. |
+| [10 Several covariance structures](https://terenceviellard.github.io/BayesOmics/articles/covariance_structures.md) | One kernel per `Block` of positions, to mix smooth and rough regions in one analysis. |
+| [03 Real data](https://terenceviellard.github.io/BayesOmics/articles/real_data.md) | Reshaping a real dataset (not a simulation) into the BayesOmics long format, including a ready-to-use AI-assistant prompt. |

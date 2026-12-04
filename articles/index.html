@@ -15,7 +15,7 @@
     </button>
 
     <div id="navbar" class="collapse navbar-collapse ms-3">
-      <ul class="navbar-nav me-auto"><li class="nav-item"><a class="nav-link" href="../articles/01_basic_pipeline.html">Get started</a></li>
+      <ul class="navbar-nav me-auto"><li class="nav-item"><a class="nav-link" href="../articles/basic_pipeline.html">Get started</a></li>
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><hr class="dropdown-divider"></li>
@@ -23,21 +23,20 @@
     <li><a class="dropdown-item" href="../articles/concepts.html">Concepts: the model in one page</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Beginner</h6></li>
-    <li><a class="dropdown-item" href="../articles/01_basic_pipeline.html">01 · Basic pipeline: comparing two groups with a spatial kernel</a></li>
-    <li><a class="dropdown-item" href="../articles/02_univariate.html">02 · Univariate mode: comparing two groups with no feature axis</a></li>
-    <li><a class="dropdown-item" href="../articles/03_real_data.html">03 · Working from real data instead of a simulation</a></li>
+    <li><a class="dropdown-item" href="../articles/basic_pipeline.html">01 · Basic pipeline: comparing two groups with a spatial kernel</a></li>
+    <li><a class="dropdown-item" href="../articles/univariate.html">02 · Univariate mode: comparing two groups with no input</a></li>
+    <li><a class="dropdown-item" href="../articles/real_data.html">03 · Working from real data instead of a simulation</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Intermediate</h6></li>
-    <li><a class="dropdown-item" href="../articles/04_pooled_vs_nonpooled.html">04 · Pooled vs. non-pooled: one kernel for every group, or one per group</a></li>
-    <li><a class="dropdown-item" href="../articles/05_multi_group.html">05 · Comparing more than two groups</a></li>
-    <li><a class="dropdown-item" href="../articles/06_metric_choice.html">06 · Choosing a metric: OVL vs. Wasserstein</a></li>
-    <li><a class="dropdown-item" href="../articles/07_unequal_sample_size.html">07 · Comparing groups with different sample sizes</a></li>
+    <li><a class="dropdown-item" href="../articles/pooled_vs_nonpooled.html">04 · Pooled vs. non-pooled: one kernel for every group, or one per group</a></li>
+    <li><a class="dropdown-item" href="../articles/multi_group.html">05 · Comparing more than two groups</a></li>
+    <li><a class="dropdown-item" href="../articles/interpret_scores.html">06 · Interpreting Wasserstein scores across Features</a></li>
+    <li><a class="dropdown-item" href="../articles/unequal_sample_size.html">07 · Comparing groups with different sample sizes</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Advanced</h6></li>
-    <li><a class="dropdown-item" href="../articles/08_kernel_choice.html">08 · Using a kernel other than Squared Exponential</a></li>
-    <li><a class="dropdown-item" href="../articles/09_multi_dim_input.html">09 · Input with more than one dimension</a></li>
-    <li><a class="dropdown-item" href="../articles/10_block_diagonal.html">10 · Scaling up with a block-diagonal partition</a></li>
-    <li><a class="dropdown-item" href="../articles/11_performance.html">11 · Performance at a glance</a></li>
+    <li><a class="dropdown-item" href="../articles/kernel_choice.html">08 · Using a kernel other than Squared Exponential</a></li>
+    <li><a class="dropdown-item" href="../articles/multi_dim_input.html">09 · Input with more than one dimension</a></li>
+    <li><a class="dropdown-item" href="../articles/covariance_structures.html">10 · Several covariance structures in one analysis</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Gallery</h6></li>
     <li><a class="dropdown-item" href="../articles/gallery.html">Gallery</a></li>
@@ -68,38 +67,36 @@
       <h3>Beginner</h3>
       <div class="section-desc"><p>Your first comparison, from simulated data to your own dataset.</p></div>
 
-      <dl><dt><a href="01_basic_pipeline.html">01 · Basic pipeline: comparing two groups with a spatial kernel</a></dt>
+      <dl><dt><a href="basic_pipeline.html">01 · Basic pipeline: comparing two groups with a spatial kernel</a></dt>
         <dd><p>The full two-group pipeline on simulated data: kernel, hyperparameter fit, posteriors, group comparison.</p>
-        </dd><dt><a href="02_univariate.html">02 · Univariate mode: comparing two groups with no feature axis</a></dt>
-        <dd><p>Compare two groups when there is no feature axis: one scalar per replicate, fitted in closed form.</p>
-        </dd><dt><a href="03_real_data.html">03 · Working from real data instead of a simulation</a></dt>
+        </dd><dt><a href="univariate.html">02 · Univariate mode: comparing two groups with no input</a></dt>
+        <dd><p>Compare two groups when there is no input: one scalar per replicate, fitted in closed form.</p>
+        </dd><dt><a href="real_data.html">03 · Working from real data instead of a simulation</a></dt>
         <dd><p>Turn your own dataset into the BayesOmics long format, with a ready-to-use AI prompt.</p>
       </dd></dl></div>
     <div class="section ">
       <h3>Intermediate</h3>
       <div class="section-desc"><p>Modelling choices and reading results with several groups.</p></div>
 
-      <dl><dt><a href="04_pooled_vs_nonpooled.html">04 · Pooled vs. non-pooled: one kernel for every group, or one per group</a></dt>
+      <dl><dt><a href="pooled_vs_nonpooled.html">04 · Pooled vs. non-pooled: one kernel for every group, or one per group</a></dt>
         <dd><p>One shared kernel for every group, or one independent kernel per group: what changes.</p>
-        </dd><dt><a href="05_multi_group.html">05 · Comparing more than two groups</a></dt>
+        </dd><dt><a href="multi_group.html">05 · Comparing more than two groups</a></dt>
         <dd><p>Read a pairwise matrix and the multi-group overview plot for three or more groups.</p>
-        </dd><dt><a href="06_metric_choice.html">06 · Choosing a metric: OVL vs. Wasserstein</a></dt>
-        <dd><p>Why the joint OVL saturates as features grow, and when to use per-feature Wasserstein.</p>
-        </dd><dt><a href="07_unequal_sample_size.html">07 · Comparing groups with different sample sizes</a></dt>
+        </dd><dt><a href="interpret_scores.html">06 · Interpreting Wasserstein scores across Features</a></dt>
+        <dd><p>Rank many Features by their Wasserstein score, read the distribution of scores, and choose a threshold.</p>
+        </dd><dt><a href="unequal_sample_size.html">07 · Comparing groups with different sample sizes</a></dt>
         <dd><p>Compare groups with different replicate counts and see how it affects posterior width.</p>
       </dd></dl></div>
     <div class="section ">
       <h3>Advanced</h3>
       <div class="section-desc"><p>Other kernels, multi-dimensional inputs and scaling up.</p></div>
 
-      <dl><dt><a href="08_kernel_choice.html">08 · Using a kernel other than Squared Exponential</a></dt>
+      <dl><dt><a href="kernel_choice.html">08 · Using a kernel other than Squared Exponential</a></dt>
         <dd><p>Beyond the Squared Exponential kernel: choosing and composing other kernels.</p>
-        </dd><dt><a href="09_multi_dim_input.html">09 · Input with more than one dimension</a></dt>
+        </dd><dt><a href="multi_dim_input.html">09 · Input with more than one dimension</a></dt>
         <dd><p>Features located by several covariates at once, and why the kernel factorizes on a grid.</p>
-        </dd><dt><a href="10_block_diagonal.html">10 · Scaling up with a block-diagonal partition</a></dt>
-        <dd><p>Split many features into independent blocks to fit and compare at scale.</p>
-        </dd><dt><a href="11_performance.html">11 · Performance at a glance</a></dt>
-        <dd><p>Timings versus feature count, and when to switch to block-diagonal fitting.</p>
+        </dd><dt><a href="covariance_structures.html">10 · Several covariance structures in one analysis</a></dt>
+        <dd><p>Give each Block of positions its own kernel, to mix smooth and rough regions in one analysis.</p>
       </dd></dl></div>
     <div class="section ">
       <h3>Gallery</h3>

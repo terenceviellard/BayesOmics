@@ -1,18 +1,19 @@
 # Generate a Synthetic Dataset for BayesOmics
 
 Simulate a basic complete training dataset. Several flexible arguments
-allow adjustment of the number of id, groups, and samples in each
-experiment. The values of several parameters controlling the data
-generation process can be modified.
+allow adjustment of the number of features, positions, inputs, groups
+and samples in each experiment. The values of several parameters
+controlling the data generation process can be modified.
 
 ## Usage
 
 ``` r
 simu_db(
-  nb_id = NULL,
+  nb_feature = 1,
+  nb_position = NULL,
+  nb_input = NULL,
   nb_group = 2,
   nb_sample = 5,
-  nb_dim = 1,
   range_output = c(0, 50),
   range_input = c(0, 50),
   diff_group = 3,
@@ -23,12 +24,23 @@ simu_db(
 
 ## Arguments
 
-- nb_id:
+- nb_feature:
 
-  An integer, indicating the number of id in the data. Ignored when
-  `univariate = TRUE` (forced to `1`); leave at its default (`NULL`,
-  resolved to `5` outside univariate mode and `1` inside it) unless
-  overriding the multi-feature count.
+  An integer, the number of features (independent analyses). All
+  features share the same positions.
+
+- nb_position:
+
+  An integer, the number of positions (distinct input values) at which
+  each feature is observed. Leave at its default (`NULL`, resolved to
+  `5`, or `1` in univariate mode).
+
+- nb_input:
+
+  An integer, the number of input columns (`0` = no input, univariate
+  mode). Defaults to `NULL`, resolved to `1` (a single column `Input`)
+  or `0` in univariate mode. With `nb_input > 1` the columns are
+  `Input_1`, `Input_2`, ...
 
 - nb_group:
 
@@ -36,28 +48,18 @@ simu_db(
 
 - nb_sample:
 
-  An integer, indicating the number of samples in the data for each id
-  (i.e., the repetitions of the same experiment).
-
-- nb_dim:
-
-  An integer, indicating the number of Input dimensions per id. Defaults
-  to `1` (a single scalar Input per id, emitted with `Input_ID = 1`);
-  `nb_dim > 1` emits one row per (Group, ID, Sample, Input_ID), `Output`
-  repeated identically across the `nb_dim` rows of one observation. Must
-  stay `1` when `univariate = TRUE` (there is no Input axis to place in
-  higher dimensions).
+  An integer, indicating the number of samples (replicates) per group.
 
 - range_output:
 
   A 2-sized vector, indicating the range of values for output from which
-  to pick a mean value for each id
+  to pick a mean value for each (feature, position).
 
 - range_input:
 
-  A 2-sized vector, indicating the range of values for input from which
-  to pick a mean value for each id (applied independently to every Input
-  dimension). Ignored when `univariate = TRUE`.
+  Range from which the input values are drawn: a vector of length 2
+  applied to every input, or a list with one such vector per input.
+  Ignored in univariate mode.
 
 - diff_group:
 
@@ -65,34 +67,32 @@ simu_db(
 
 - var_sample:
 
-  A number, indicating the noise variance for each new sample of a id
+  A number, the **variance** of the noise of each new sample (the
+  standard deviation used is its square root, consistently with
+  [`simu_db_kernel()`](https://terenceviellard.github.io/BayesOmics/reference/simu_db_kernel.md)).
 
 - univariate:
 
-  Logical. If `TRUE`, simulate a single feature per group (no
-  feature/covariate axis) and return only `ID`, `Group`, `Sample`,
-  `Output` – the format
+  Logical. If `TRUE`, simulate a single position per feature and no
+  input column (`nb_input = 0`, `nb_position = 1`) – the format the
+  univariate mode of
   [`posterior_mean()`](https://terenceviellard.github.io/BayesOmics/reference/posterior_mean.md)
-  requires for its univariate mode (see
-  `dev/70_documentation/drafts/02_univariate.Rmd`). Requires `nb_id = 1`
-  (or left at its default) and `nb_dim = 1` (or left at its default);
-  `range_input` is unused. Defaults to `FALSE`.
+  expects. Defaults to `FALSE`.
 
 ## Value
 
-A full dataset of synthetic data. With `univariate = FALSE` (default),
-columns `ID`, `Group`, `Sample`, `Input_ID`, `Input`, `Output`. With
-`univariate = TRUE`, columns `Group`, `Sample`, `Output` only (no
-`ID`/`Input`) – ready to pass to
-[`posterior_mean()`](https://terenceviellard.github.io/BayesOmics/reference/posterior_mean.md)
-for its univariate mode.
+A data frame with columns `Feature`, `Group`, `Sample`, the input
+column(s) (`Input`, or `Input_1`, `Input_2`, ...; none in univariate
+mode) and `Output`, one row per (feature, group, sample, position).
 
 ## Examples
 
 ``` r
 data <- simu_db()
 
-# Univariate mode: a single feature per group, ready for posterior_mean()'s
-# univariate mode (no ID/Input columns needed there):
+# Several features, two inputs:
+data2 <- simu_db(nb_feature = 3, nb_input = 2)
+
+# Univariate mode: a single position per feature, no input column:
 data_uni <- simu_db(univariate = TRUE)
 ```

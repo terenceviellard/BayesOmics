@@ -35,7 +35,7 @@
 
     <div id="navbar" class="collapse navbar-collapse ms-3">
       <ul class="navbar-nav me-auto">
-<li class="nav-item"><a class="nav-link" href="../articles/01_basic_pipeline.html">Get started</a></li>
+<li class="nav-item"><a class="nav-link" href="../articles/basic_pipeline.html">Get started</a></li>
 <li class="active nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-articles">
@@ -44,21 +44,20 @@
     <li><a class="dropdown-item" href="../articles/concepts.html">Concepts: the model in one page</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Beginner</h6></li>
-    <li><a class="dropdown-item" href="../articles/01_basic_pipeline.html">01 · Basic pipeline: comparing two groups with a spatial kernel</a></li>
-    <li><a class="dropdown-item" href="../articles/02_univariate.html">02 · Univariate mode: comparing two groups with no feature axis</a></li>
-    <li><a class="dropdown-item" href="../articles/03_real_data.html">03 · Working from real data instead of a simulation</a></li>
+    <li><a class="dropdown-item" href="../articles/basic_pipeline.html">01 · Basic pipeline: comparing two groups with a spatial kernel</a></li>
+    <li><a class="dropdown-item" href="../articles/univariate.html">02 · Univariate mode: comparing two groups with no input</a></li>
+    <li><a class="dropdown-item" href="../articles/real_data.html">03 · Working from real data instead of a simulation</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Intermediate</h6></li>
-    <li><a class="dropdown-item" href="../articles/04_pooled_vs_nonpooled.html">04 · Pooled vs. non-pooled: one kernel for every group, or one per group</a></li>
-    <li><a class="dropdown-item" href="../articles/05_multi_group.html">05 · Comparing more than two groups</a></li>
-    <li><a class="dropdown-item" href="../articles/06_metric_choice.html">06 · Choosing a metric: OVL vs. Wasserstein</a></li>
-    <li><a class="dropdown-item" href="../articles/07_unequal_sample_size.html">07 · Comparing groups with different sample sizes</a></li>
+    <li><a class="dropdown-item" href="../articles/pooled_vs_nonpooled.html">04 · Pooled vs. non-pooled: one kernel for every group, or one per group</a></li>
+    <li><a class="dropdown-item" href="../articles/multi_group.html">05 · Comparing more than two groups</a></li>
+    <li><a class="dropdown-item" href="../articles/interpret_scores.html">06 · Interpreting Wasserstein scores across Features</a></li>
+    <li><a class="dropdown-item" href="../articles/unequal_sample_size.html">07 · Comparing groups with different sample sizes</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Advanced</h6></li>
-    <li><a class="dropdown-item" href="../articles/08_kernel_choice.html">08 · Using a kernel other than Squared Exponential</a></li>
-    <li><a class="dropdown-item" href="../articles/09_multi_dim_input.html">09 · Input with more than one dimension</a></li>
-    <li><a class="dropdown-item" href="../articles/10_block_diagonal.html">10 · Scaling up with a block-diagonal partition</a></li>
-    <li><a class="dropdown-item" href="../articles/11_performance.html">11 · Performance at a glance</a></li>
+    <li><a class="dropdown-item" href="../articles/kernel_choice.html">08 · Using a kernel other than Squared Exponential</a></li>
+    <li><a class="dropdown-item" href="../articles/multi_dim_input.html">09 · Input with more than one dimension</a></li>
+    <li><a class="dropdown-item" href="../articles/covariance_structures.html">10 · Several covariance structures in one analysis</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Gallery</h6></li>
     <li><a class="dropdown-item" href="../articles/gallery.html">Gallery</a></li>
@@ -104,12 +103,9 @@ see in your own console.</p>
 <h2 id="optimization-did-not-converge">Optimization did not converge<a class="anchor" aria-label="anchor" href="#optimization-did-not-converge"></a>
 </h2>
 <div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">data</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/simu_db.html">simu_db</a></span><span class="op">(</span>nb_id <span class="op">=</span> <span class="fl">20</span><span class="op">)</span></span>
+<code class="sourceCode R"><span><span class="va">data</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/simu_db.html">simu_db</a></span><span class="op">(</span>nb_position <span class="op">=</span> <span class="fl">20</span><span class="op">)</span></span>
 <span><span class="va">kern</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/pkg/keRnel/man/variance_kernel.html" class="external-link">variance_kernel</a></span><span class="op">(</span>variance <span class="op">=</span> <span class="fl">0.01</span><span class="op">)</span> <span class="op">*</span> <span class="fu"><a href="https://rdrr.io/pkg/keRnel/man/se_kernel.html" class="external-link">se_kernel</a></span><span class="op">(</span>length_scale <span class="op">=</span> <span class="fl">0.01</span><span class="op">)</span></span>
-<span><span class="va">opt</span>  <span class="op">&lt;-</span> <span class="fu"><a href="../reference/fit_kernel.html">fit_kernel</a></span><span class="op">(</span><span class="va">kern</span>, <span class="va">data</span>, prior_mean <span class="op">=</span> <span class="fl">0</span>, prior_cov <span class="op">=</span> <span class="fl">1</span>, max_iter <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span>
-<span><span class="co">#&gt; Warning in fit_kernel(kern, data, prior_mean = 0, prior_cov = 1, max_iter = 1):</span></span>
-<span><span class="co">#&gt; L-BFGS-B did not converge (code 1). Results may be unreliable. Consider</span></span>
-<span><span class="co">#&gt; increasing max_iter or adjusting pen_diag.</span></span></code></pre></div>
+<span><span class="va">opt</span>  <span class="op">&lt;-</span> <span class="fu"><a href="../reference/fit_kernel.html">fit_kernel</a></span><span class="op">(</span><span class="va">data</span>, <span class="va">kern</span>, mu_0 <span class="op">=</span> <span class="fl">0</span>, lambda_0 <span class="op">=</span> <span class="fl">1</span>, max_iter <span class="op">=</span> <span class="fl">1</span><span class="op">)</span><span class="op">[[</span><span class="st">"Feature_1"</span><span class="op">]</span><span class="op">]</span></span></code></pre></div>
 <p><strong>Cause:</strong> L-BFGS-B stopped before satisfying its
 convergence criterion – usually because <code>max_iter</code> is too
 low, or the data/kernel combination is poorly conditioned
@@ -124,108 +120,125 @@ attributes:</p>
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/attr.html" class="external-link">attr</a></span><span class="op">(</span><span class="va">opt</span>, <span class="st">"convergence"</span><span class="op">)</span>  <span class="co"># 0 means success</span></span>
 <span><span class="co">#&gt; [1] 1</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/attr.html" class="external-link">attr</a></span><span class="op">(</span><span class="va">opt</span>, <span class="st">"value"</span><span class="op">)</span>        <span class="co"># final (negative log-likelihood) objective value</span></span>
-<span><span class="co">#&gt; [1] 1025.449</span></span></code></pre></div>
+<span><span class="co">#&gt; [1] 899680.4</span></span></code></pre></div>
 </div>
 <div class="section level2">
-<h2 id="groups-do-not-share-the-same-set-of-ids">Groups do not share the same set of IDs<a class="anchor" aria-label="anchor" href="#groups-do-not-share-the-same-set-of-ids"></a>
+<h2 id="groups-do-not-share-the-same-positions">Groups do not share the same positions<a class="anchor" aria-label="anchor" href="#groups-do-not-share-the-same-positions"></a>
 </h2>
 <div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">bad_results</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span></span>
-<span>  kernels <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>k <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/diag.html" class="external-link">diag</a></span><span class="op">(</span><span class="fl">2</span><span class="op">)</span><span class="op">)</span>,</span>
-<span>  groups  <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span></span>
-<span>    A <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>muk <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>ID_1 <span class="op">=</span> <span class="fl">0</span>, ID_2 <span class="op">=</span> <span class="fl">1</span><span class="op">)</span>, id_to_input <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>ID_1 <span class="op">=</span> <span class="fl">1</span>, ID_2 <span class="op">=</span> <span class="fl">2</span><span class="op">)</span>, kernel_key <span class="op">=</span> <span class="st">"k"</span>, scale <span class="op">=</span> <span class="fl">1</span><span class="op">)</span>,</span>
-<span>    B <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>muk <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>ID_1 <span class="op">=</span> <span class="fl">0</span>, ID_3 <span class="op">=</span> <span class="fl">1</span><span class="op">)</span>, id_to_input <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>ID_1 <span class="op">=</span> <span class="fl">1</span>, ID_3 <span class="op">=</span> <span class="fl">2</span><span class="op">)</span>, kernel_key <span class="op">=</span> <span class="st">"k"</span>, scale <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span>
-<span>  <span class="op">)</span></span>
+<code class="sourceCode R"><span><span class="va">data_pos</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span></span>
+<span>  Group  <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/rep.html" class="external-link">rep</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"A"</span>, <span class="st">"B"</span><span class="op">)</span>, each <span class="op">=</span> <span class="fl">6</span><span class="op">)</span>,</span>
+<span>  Sample <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/rep.html" class="external-link">rep</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/rep.html" class="external-link">rep</a></span><span class="op">(</span><span class="fl">1</span><span class="op">:</span><span class="fl">2</span>, each <span class="op">=</span> <span class="fl">3</span><span class="op">)</span>, <span class="fl">2</span><span class="op">)</span>,</span>
+<span>  Input  <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1</span><span class="op">:</span><span class="fl">3</span>, <span class="fl">1</span><span class="op">:</span><span class="fl">3</span>, <span class="fl">2</span><span class="op">:</span><span class="fl">4</span>, <span class="fl">2</span><span class="op">:</span><span class="fl">4</span><span class="op">)</span>,   <span class="co"># group A at 1-3, group B at 2-4</span></span>
+<span>  Output <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0.1</span>, <span class="fl">0.4</span>, <span class="fl">0.2</span>, <span class="fl">0.3</span>, <span class="fl">0.2</span>, <span class="fl">0.5</span>, <span class="fl">1.1</span>, <span class="fl">1.4</span>, <span class="fl">1.2</span>, <span class="fl">1.3</span>, <span class="fl">1.2</span>, <span class="fl">1.5</span><span class="op">)</span></span>
 <span><span class="op">)</span></span>
-<span><span class="fu"><a href="../reference/group_diff.html">group_diff</a></span><span class="op">(</span><span class="va">bad_results</span><span class="op">)</span></span>
-<span><span class="co">#&gt; <span style="color: #BBBB00; font-weight: bold;">Error</span><span style="font-weight: bold;"> in `kern_mat[input_keys, input_keys, drop = FALSE]`:</span></span></span>
-<span><span class="co">#&gt; <span style="color: #BBBB00;">!</span> no 'dimnames' attribute for array</span></span></code></pre></div>
+<span><span class="va">posterior</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/posterior_mean.html">posterior_mean</a></span><span class="op">(</span><span class="va">data_pos</span>, <span class="fu"><a href="https://rdrr.io/pkg/keRnel/man/se_kernel.html" class="external-link">se_kernel</a></span><span class="op">(</span>length_scale <span class="op">=</span> <span class="fl">1</span><span class="op">)</span> <span class="op">+</span> <span class="fu"><a href="https://rdrr.io/pkg/keRnel/man/white_noise_kernel.html" class="external-link">white_noise_kernel</a></span><span class="op">(</span>noise <span class="op">=</span> <span class="fl">1</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="fu"><a href="../reference/group_diff.html">group_diff</a></span><span class="op">(</span><span class="va">posterior</span><span class="op">)</span></span>
+<span><span class="co">#&gt; <span style="color: #BBBB00; font-weight: bold;">Error</span><span style="font-weight: bold;">:</span></span></span>
+<span><span class="co">#&gt; <span style="color: #BBBB00;">!</span> Groups 'A' and 'B' do not share the same positions: only in 'A': [Input=1]; only in 'B': [Input=4].</span></span></code></pre></div>
 <p><strong>Cause:</strong> <code><a href="../reference/group_diff.html">group_diff()</a></code> (like every
-group-comparison function) compares two groups ID by ID; it requires
-every group to be measured on the exact same set of IDs.</p>
-<p><strong>Fix:</strong> restrict the comparison to groups that share
-all their IDs, or make sure your input data frame has one row per (ID,
-Group, Sample) for every ID in every group before calling
+group-comparison function) compares two groups position by position; it
+requires every group to be measured at the exact same positions (the
+same <code>Input</code> values). The message lists the positions found
+in only one group.</p>
+<p><strong>Fix:</strong> restrict the data to the positions the groups
+share, or measure the missing ones, before calling
 <code><a href="../reference/posterior_mean.html">posterior_mean()</a></code>.</p>
 </div>
 <div class="section level2">
-<h2 id="groups-do-not-share-the-same-kernel-matrix-no-longer-an-error-for-ovl">Groups do not share the same kernel matrix (no longer an error for
-OVL)<a class="anchor" aria-label="anchor" href="#groups-do-not-share-the-same-kernel-matrix-no-longer-an-error-for-ovl"></a>
-</h2>
-<p>Two groups can have different sets of <code>Input</code> values
-(e.g. different genomic positions), or be fitted with genuinely
-different kernels (e.g. <code>posterior_mean(pooled = FALSE)</code>), so
-their posterior covariances don’t derive from the same raw kernel
-matrix. <code><a href="../reference/ovl_metric.html">ovl_metric()</a></code> (and therefore
-<code><a href="../reference/group_diff.html">group_diff()</a></code>/<code><a href="../reference/calculate_group_overlaps.html">calculate_group_overlaps()</a></code>)
-handles this automatically: it uses the exact closed-form formula when
-the two groups do share one kernel matrix, and falls back to a Monte
-Carlo/KDE estimate otherwise – no error, no metric to switch by hand.
-See <code><a href="../reference/ovl_metric.html">?ovl_metric</a></code> for how that fallback works and its
-accuracy tradeoff (noisier, and increasingly unreliable as the number of
-shared IDs grows).</p>
-<p>A custom metric can still opt into the strict behavior by defining
-its own <code><a href="../reference/evaluate_metric.html">requires_shared_kernel()</a></code> method returning
-<code>TRUE</code>; <code><a href="../reference/compute_group_diff.html">compute_group_diff()</a></code> then errors for
-that metric specifically when the two groups don’t share a kernel
-matrix, with no fallback.</p>
-<p>See <a href="04_pooled_vs_nonpooled.html">04 Pooled
-vs. non-pooled</a> for when <code>pooled = FALSE</code> produces this on
-purpose, and <a href="06_metric_choice.html">06 Choosing a metric</a>
-for why the OVL fallback exists and its accuracy/cost tradeoff in more
-detail.</p>
-</div>
-<div class="section level2">
-<h2 id="each-id-must-map-to-a-single-input-value-within-its-group">Each ID must map to a single Input value within its group<a class="anchor" aria-label="anchor" href="#each-id-must-map-to-a-single-input-value-within-its-group"></a>
+<h2 id="several-rows-for-the-same-replicate-and-position">Several rows for the same replicate and position<a class="anchor" aria-label="anchor" href="#several-rows-for-the-same-replicate-and-position"></a>
 </h2>
 <div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">data_bad</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span></span>
-<span>  ID     <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"ID_1"</span>, <span class="st">"ID_1"</span><span class="op">)</span>,</span>
+<code class="sourceCode R"><span><span class="va">data_dup</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span></span>
 <span>  Group  <span class="op">=</span> <span class="st">"A"</span>,</span>
-<span>  Output <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0</span>, <span class="fl">0</span><span class="op">)</span>,</span>
-<span>  Input  <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">5</span>, <span class="fl">6</span><span class="op">)</span>  <span class="co"># same ID, two different Input values</span></span>
+<span>  Sample <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1</span>, <span class="fl">1</span>, <span class="fl">2</span>, <span class="fl">2</span><span class="op">)</span>,</span>
+<span>  Input  <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">5</span>, <span class="fl">5</span>, <span class="fl">6</span>, <span class="fl">6</span><span class="op">)</span>,   <span class="co"># position 5 twice for replicate 1</span></span>
+<span>  Output <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0</span>, <span class="fl">1</span>, <span class="fl">0</span>, <span class="fl">1</span><span class="op">)</span></span>
 <span><span class="op">)</span></span>
-<span><span class="fu"><a href="../reference/posterior_mean.html">posterior_mean</a></span><span class="op">(</span><span class="va">data_bad</span>, <span class="fu"><a href="https://rdrr.io/pkg/keRnel/man/se_kernel.html" class="external-link">se_kernel</a></span><span class="op">(</span>length_scale <span class="op">=</span> <span class="fl">1</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="co">#&gt; <span style="color: #BBBB00; font-weight: bold;">Error</span><span style="font-weight: bold;"> in `purrr::map()`:</span></span></span>
-<span><span class="co">#&gt; <span style="color: #00BBBB;">ℹ</span> In index: 1.</span></span>
-<span><span class="co">#&gt; <span style="font-weight: bold;">Caused by error in `input_matrix_by_id()`:</span></span></span>
-<span><span class="co">#&gt; <span style="color: #BBBB00;">!</span> Duplicated 'Input_ID' value '1' for observation 'ID_1' (key columns: ID).</span></span></code></pre></div>
-<p><strong>Cause:</strong> within a single group, <code>ID</code> must
-uniquely determine <code>Input</code> (e.g. one CpG site cannot sit at
-two different genomic positions in the same condition). This usually
-comes from a data-cleaning issue – duplicated rows, or an
-<code>ID</code> reused across two physically different positions.</p>
-<p><strong>Fix:</strong> check for duplicate/inconsistent
-<code>(Group, ID)</code> rows in your input data frame with
-<code>dplyr::distinct(data, Group, ID, Input)</code> and resolve the
-inconsistency before calling <code><a href="../reference/posterior_mean.html">posterior_mean()</a></code>.</p>
+<span><span class="fu"><a href="../reference/posterior_mean.html">posterior_mean</a></span><span class="op">(</span><span class="va">data_dup</span>, <span class="fu"><a href="https://rdrr.io/pkg/keRnel/man/se_kernel.html" class="external-link">se_kernel</a></span><span class="op">(</span>length_scale <span class="op">=</span> <span class="fl">1</span><span class="op">)</span> <span class="op">+</span> <span class="fu"><a href="https://rdrr.io/pkg/keRnel/man/white_noise_kernel.html" class="external-link">white_noise_kernel</a></span><span class="op">(</span>noise <span class="op">=</span> <span class="fl">1</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="co">#&gt; <span style="color: #BBBB00; font-weight: bold;">Error</span><span style="font-weight: bold;">:</span></span></span>
+<span><span class="co">#&gt; <span style="color: #BBBB00;">!</span> Several rows for the same (Group, Sample, position): is an input column missing, or are Sample labels reused within a group?</span></span></code></pre></div>
+<p><strong>Cause:</strong> within a group, a replicate
+(<code>Sample</code>) can have only one row per position. This usually
+comes from duplicated rows, <code>Sample</code> labels reused for
+different replicates of the same group, or a missing input column
+(e.g. two covariates but only one <code>Input_&lt;name&gt;</code> column
+given).</p>
+<p><strong>Fix:</strong> check for duplicated
+<code>(Group, Sample, Input)</code> rows, e.g. with
+<code>data[duplicated(data[c("Group", "Sample", "Input")]), ]</code>,
+and make the <code>Sample</code> labels unique within each group.</p>
 </div>
 <div class="section level2">
-<h2 id="group-has-ids-with-different-numbers-of-observations">Group has IDs with different numbers of observations<a class="anchor" aria-label="anchor" href="#group-has-ids-with-different-numbers-of-observations"></a>
+<h2 id="incomplete-replicates">Incomplete replicates<a class="anchor" aria-label="anchor" href="#incomplete-replicates"></a>
 </h2>
 <div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">data_uneven</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span></span>
-<span>  ID     <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"ID_1"</span>, <span class="st">"ID_1"</span>, <span class="st">"ID_2"</span><span class="op">)</span>,</span>
+<code class="sourceCode R"><span><span class="va">data_incomplete</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span></span>
 <span>  Group  <span class="op">=</span> <span class="st">"A"</span>,</span>
-<span>  Sample <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1</span>, <span class="fl">2</span>, <span class="fl">1</span><span class="op">)</span>,</span>
-<span>  Output <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0</span>, <span class="fl">1</span>, <span class="fl">0</span><span class="op">)</span>,</span>
-<span>  Input  <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">5</span>, <span class="fl">5</span>, <span class="fl">6</span><span class="op">)</span></span>
+<span>  Sample <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1</span>, <span class="fl">2</span>, <span class="fl">1</span><span class="op">)</span>,   <span class="co"># replicate 2 misses position 6</span></span>
+<span>  Input  <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">5</span>, <span class="fl">5</span>, <span class="fl">6</span><span class="op">)</span>,</span>
+<span>  Output <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0</span>, <span class="fl">1</span>, <span class="fl">0</span><span class="op">)</span></span>
 <span><span class="op">)</span></span>
-<span><span class="fu"><a href="../reference/posterior_mean.html">posterior_mean</a></span><span class="op">(</span><span class="va">data_uneven</span>, <span class="fu"><a href="https://rdrr.io/pkg/keRnel/man/se_kernel.html" class="external-link">se_kernel</a></span><span class="op">(</span>length_scale <span class="op">=</span> <span class="fl">1</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="co">#&gt; <span style="color: #BBBB00; font-weight: bold;">Error</span><span style="font-weight: bold;"> in `purrr::map_int()`:</span></span></span>
-<span><span class="co">#&gt; <span style="color: #00BBBB;">ℹ</span> In index: 1.</span></span>
-<span><span class="co">#&gt; <span style="font-weight: bold;">Caused by error in `.f()`:</span></span></span>
-<span><span class="co">#&gt; <span style="color: #BBBB00;">!</span> Group 'A' has IDs with different numbers of observations (1, 2); posterior_mean() requires every ID within a group to have the same number of observations.</span></span></code></pre></div>
-<p><strong>Cause:</strong> <code><a href="../reference/posterior_mean.html">posterior_mean()</a></code> uses a single
-observation count per group (the posterior <code>scale</code> is
-<code>n_obs + lambda_0</code>); it requires every ID within a group to
-have the same number of replicate samples.</p>
-<p><strong>Fix:</strong> make sure every ID in a group has the same
-number of <code>Sample</code> rows – e.g. by filling in missing
-replicates or subsetting to a balanced design. See <a href="07_unequal_sample_size.html">07 Unequal sample sizes</a> for
-designs with different replicate counts <em>across</em> groups (which is
-supported), as opposed to across IDs <em>within</em> the same group
-(which is not).</p>
+<span><span class="fu"><a href="../reference/posterior_mean.html">posterior_mean</a></span><span class="op">(</span><span class="va">data_incomplete</span>, <span class="fu"><a href="https://rdrr.io/pkg/keRnel/man/se_kernel.html" class="external-link">se_kernel</a></span><span class="op">(</span>length_scale <span class="op">=</span> <span class="fl">1</span><span class="op">)</span> <span class="op">+</span> <span class="fu"><a href="https://rdrr.io/pkg/keRnel/man/white_noise_kernel.html" class="external-link">white_noise_kernel</a></span><span class="op">(</span>noise <span class="op">=</span> <span class="fl">1</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="co">#&gt; <span style="color: #BBBB00; font-weight: bold;">Error</span><span style="font-weight: bold;">:</span></span></span>
+<span><span class="co">#&gt; <span style="color: #BBBB00;">!</span> Incomplete replicates (some positions missing): A / 2. Complete them or use incomplete = "drop" to remove them.</span></span></code></pre></div>
+<p><strong>Cause:</strong> the posterior uses one replicate count per
+group, so every replicate of a group must be measured at every position
+of that group.</p>
+<p><strong>Fix:</strong> complete the missing rows, or let BayesOmics
+drop the incomplete replicates with <code>incomplete = "drop"</code>
+(the print of the posterior then says how many were removed):</p>
+<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/posterior_mean.html">posterior_mean</a></span><span class="op">(</span><span class="va">data_incomplete</span>, <span class="fu"><a href="https://rdrr.io/pkg/keRnel/man/se_kernel.html" class="external-link">se_kernel</a></span><span class="op">(</span>length_scale <span class="op">=</span> <span class="fl">1</span><span class="op">)</span> <span class="op">+</span> <span class="fu"><a href="https://rdrr.io/pkg/keRnel/man/white_noise_kernel.html" class="external-link">white_noise_kernel</a></span><span class="op">(</span>noise <span class="op">=</span> <span class="fl">1</span><span class="op">)</span>,</span>
+<span>               incomplete <span class="op">=</span> <span class="st">"drop"</span><span class="op">)</span></span>
+<span><span class="co">#&gt; &lt;BayesOmics posterior&gt; 1 group(s), 2 position(s), 1 kernel matrix/matrices</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; -- Group A (2 position(s), 1 replicate(s)) --</span></span>
+<span><span class="co">#&gt; Posterior mean:</span></span>
+<span><span class="co">#&gt; Input=5 Input=6 </span></span>
+<span><span class="co">#&gt;       0       0 </span></span>
+<span><span class="co">#&gt; Posterior covariance:</span></span>
+<span><span class="co">#&gt;         Input=5 Input=6</span></span>
+<span><span class="co">#&gt; Input=5   1.000   0.303</span></span>
+<span><span class="co">#&gt; Input=6   0.303   1.000</span></span></code></pre></div>
+<p>See <a href="unequal_sample_size.html">07 Unequal sample sizes</a>
+for designs with different replicate counts <em>across</em> groups
+(which is supported), as opposed to across positions <em>within</em> the
+same group (which is not).</p>
+</div>
+<div class="section level2">
+<h2 id="missing-or-non-finite-values">Missing or non-finite values<a class="anchor" aria-label="anchor" href="#missing-or-non-finite-values"></a>
+</h2>
+<p><code>Output</code> and the <code>Input</code> columns must be finite
+numbers: a missing value is an error that names the column. Remove those
+rows first, e.g. <code>data[!is.na(data$Output), ]</code>.</p>
+</div>
+<div class="section level2">
+<h2 id="a-feature-fails-but-the-others-do-not">A Feature fails but the others do not<a class="anchor" aria-label="anchor" href="#a-feature-fails-but-the-others-do-not"></a>
+</h2>
+<p>With a <code>Feature</code> column, an error in one Feature (a
+constant output, an incomplete replicate…) does not stop the others: it
+is recorded in <code>$log</code> and the Feature is absent from the
+result.</p>
+<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">data_feat</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span></span>
+<span>  Feature <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/rep.html" class="external-link">rep</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"f1"</span>, <span class="st">"f2"</span><span class="op">)</span>, each <span class="op">=</span> <span class="fl">4</span><span class="op">)</span>,</span>
+<span>  Group   <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/rep.html" class="external-link">rep</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"A"</span>, <span class="st">"B"</span><span class="op">)</span>, <span class="fl">4</span><span class="op">)</span>,</span>
+<span>  Sample  <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/rep.html" class="external-link">rep</a></span><span class="op">(</span><span class="fl">1</span><span class="op">:</span><span class="fl">2</span>, each <span class="op">=</span> <span class="fl">2</span>, times <span class="op">=</span> <span class="fl">2</span><span class="op">)</span>,</span>
+<span>  Input   <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/rep.html" class="external-link">rep</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1</span>, <span class="fl">2</span><span class="op">)</span>, each <span class="op">=</span> <span class="fl">4</span><span class="op">)</span>,</span>
+<span>  Output  <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0.1</span>, <span class="fl">1.2</span>, <span class="fl">0.3</span>, <span class="fl">1.1</span>, <span class="fl">5</span>, <span class="fl">5</span>, <span class="fl">5</span>, <span class="fl">5</span><span class="op">)</span>   <span class="co"># f2 is constant: no variance to fit</span></span>
+<span><span class="op">)</span></span>
+<span><span class="va">posterior</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/warning.html" class="external-link">suppressWarnings</a></span><span class="op">(</span><span class="fu"><a href="../reference/posterior_mean.html">posterior_mean</a></span><span class="op">(</span><span class="va">data_feat</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">posterior</span><span class="op">$</span><span class="va">log</span></span>
+<span><span class="co">#&gt;   Feature Block    type</span></span>
+<span><span class="co">#&gt; 1      f1  &lt;NA&gt; warning</span></span>
+<span><span class="co">#&gt; 2      f2  &lt;NA&gt; warning</span></span>
+<span><span class="co">#&gt; 3      f2  &lt;NA&gt;   error</span></span>
+<span><span class="co">#&gt;                                                                                                                        message</span></span>
+<span><span class="co">#&gt; 1 Only 4 replicate(s) for all groups (below df_warn = 8): the variance estimate will be imprecise -- consider more replicates.</span></span>
+<span><span class="co">#&gt; 2 Only 4 replicate(s) for all groups (below df_warn = 8): the variance estimate will be imprecise -- consider more replicates.</span></span>
+<span><span class="co">#&gt; 3                         Zero variance for all groups: every 'Output' equals mu_0, so the noise variance cannot be estimated.</span></span></code></pre></div>
+<p>Check <code>$log</code> after any run on several Features.</p>
 </div>
 <div class="section level2">
 <h2 id="matrix-could-not-be-made-positive-definite">Matrix could not be made positive-definite<a class="anchor" aria-label="anchor" href="#matrix-could-not-be-made-positive-definite"></a>
@@ -241,17 +254,6 @@ kernel’s length scale, or check for near-duplicate <code>Input</code>
 values in your data.</p>
 </div>
 <div class="section level2">
-<h2 id="empty-groups">Empty groups<a class="anchor" aria-label="anchor" href="#empty-groups"></a>
-</h2>
-<p><strong>Cause:</strong> a <code>Group</code> value in your data has
-no <code>ID</code> or no <code>Input</code> value associated with it –
-usually an artefact of filtering the data frame before calling
-<code><a href="../reference/posterior_mean.html">posterior_mean()</a></code>.</p>
-<p><strong>Fix:</strong> drop unused factor levels / filter out the
-offending rows before fitting,
-e.g. <code>data &lt;- droplevels(data[data$Group %in% kept_groups, ])</code>.</p>
-</div>
-<div class="section level2">
 <h2 id="go-further">Go further<a class="anchor" aria-label="anchor" href="#go-further"></a>
 </h2>
 <table class="table">
@@ -265,60 +267,53 @@ e.g. <code>data &lt;- droplevels(data[data$Group %in% kept_groups, ])</code>.</
 </tr></thead>
 <tbody>
 <tr class="odd">
-<td><a href="01_basic_pipeline.html">01 Basic pipeline</a></td>
+<td><a href="basic_pipeline.html">01 Basic pipeline</a></td>
 <td>The complete two-group walkthrough – kernel choice, hyperparameter
 fitting, posterior computation, <code><a href="../reference/group_diff.html">group_diff()</a></code>. Start here
 for the full model pipeline.</td>
 </tr>
 <tr class="even">
-<td><a href="02_univariate.html">02 Univariate mode</a></td>
-<td>Comparing two groups with no feature axis at all (a single scalar
-per replicate).</td>
+<td><a href="univariate.html">02 Univariate mode</a></td>
+<td>Comparing two groups with no input at all (a single scalar per
+replicate).</td>
 </tr>
 <tr class="odd">
-<td><a href="04_pooled_vs_nonpooled.html">04 Pooled
-vs. non-pooled</a></td>
-<td>Fitting one shared kernel vs. one independent kernel per group – and
-exactly when that makes two groups stop sharing a kernel matrix (see
-above).</td>
+<td><a href="pooled_vs_nonpooled.html">04 Pooled vs. non-pooled</a></td>
+<td>Fitting one shared kernel vs. one independent kernel per group.</td>
 </tr>
 <tr class="even">
-<td><a href="05_multi_group.html">05 More than two groups</a></td>
+<td><a href="multi_group.html">05 More than two groups</a></td>
 <td>Reading a <code><a href="../reference/group_diff.html">group_diff()</a></code> matrix and
 <code><a href="../reference/plot_multi_diff.html">plot_multi_diff()</a></code> output for more than two groups.</td>
 </tr>
 <tr class="odd">
-<td><a href="06_metric_choice.html">06 Choosing a metric</a></td>
-<td>Why the joint OVL saturates as the number of features grows, when to
-prefer per-feature Wasserstein instead, and the logic
-<code><a href="../reference/group_diff.html">group_diff()</a></code> automates.</td>
+<td><a href="interpret_scores.html">06 Interpreting scores</a></td>
+<td>Ranking many Features by their Wasserstein score, reading the
+distribution of scores and choosing a threshold.</td>
 </tr>
 <tr class="even">
-<td><a href="08_kernel_choice.html">08 Kernel choice</a></td>
+<td><a href="kernel_choice.html">08 Kernel choice</a></td>
 <td>Choosing a kernel other than Squared Exponential.</td>
 </tr>
 <tr class="odd">
-<td><a href="07_unequal_sample_size.html">07 Unequal sample
-sizes</a></td>
+<td><a href="unequal_sample_size.html">07 Unequal sample sizes</a></td>
 <td>How unbalanced designs (different replicate counts <em>per
 group</em>) affect posterior width and the final comparison, and why it
 remains valid even with strongly unequal counts.</td>
 </tr>
 <tr class="even">
-<td><a href="09_multi_dim_input.html">09 Multi-dimensional
-input</a></td>
-<td>
-<code>Input</code> with more than one dimension
-(<code>Input_ID</code>), and why the fit code needs no change.</td>
+<td><a href="multi_dim_input.html">09 Multi-dimensional input</a></td>
+<td>Several <code>Input_&lt;name&gt;</code> columns, and why the fit
+code needs no change.</td>
 </tr>
 <tr class="odd">
-<td><a href="10_block_diagonal.html">10 Block-diagonal
-partition</a></td>
-<td>Scaling up to many features via a block-diagonal partition
-(<code><a href="../reference/fit_block_posterior.html">fit_block_posterior()</a></code>).</td>
+<td><a href="covariance_structures.html">10 Several covariance
+structures</a></td>
+<td>One kernel per <code>Block</code> of positions, to mix smooth and
+rough regions in one analysis.</td>
 </tr>
 <tr class="even">
-<td><a href="03_real_data.html">03 Real data</a></td>
+<td><a href="real_data.html">03 Real data</a></td>
 <td>Reshaping a real dataset (not a simulation) into the BayesOmics long
 format, including a ready-to-use AI-assistant prompt.</td>
 </tr>

@@ -2,9 +2,8 @@
 
 The draw-based counterpart to
 [`compute_group_diff`](https://terenceviellard.github.io/BayesOmics/reference/compute_group_diff.md):
-for every pair of groups present in `sample_distrib`, aligns their
-posterior draws by shared ID (via the same melt-order invariant
-documented for
+for every pair of groups present in `draws`, pairs their posterior draws
+by `Iter` and position (as in
 [`compute_multi_diff`](https://terenceviellard.github.io/BayesOmics/reference/compute_multi_diff.md))
 and evaluates `metric` via
 [`evaluate_sample_metric`](https://terenceviellard.github.io/BayesOmics/reference/evaluate_sample_metric.md).
@@ -16,16 +15,16 @@ rather than exactly `0`.
 ## Usage
 
 ``` r
-compute_group_diff_samples(sample_distrib, metric)
+compute_group_diff_samples(draws, metric)
 ```
 
 ## Arguments
 
-- sample_distrib:
+- draws:
 
-  A data frame, typically from
+  A data frame from
   [`sample_posterior`](https://terenceviellard.github.io/BayesOmics/reference/sample_posterior.md),
-  with columns `ID`, `Group`, `Sample`.
+  with columns `Group`, `Iter`, `Draw` and the input columns (if any).
 
 - metric:
 
@@ -37,17 +36,24 @@ compute_group_diff_samples(sample_distrib, metric)
 ## Value
 
 A square, symmetric matrix of metric values, one row/column per group,
-diagonal 0.
+diagonal 0; with a `Feature` column in `draws`, a list of such matrices
+named by Feature, with `$log` (see
+[`print.bayesomics_diff_set`](https://terenceviellard.github.io/BayesOmics/reference/print.bayesomics_diff_set.md)).
 
 ## Examples
 
 ``` r
-data <- simu_db(nb_id = 8, nb_group = 2, nb_sample = 5, diff_group = 5)
+data <- simu_db(nb_position = 8, nb_group = 2, nb_sample = 5, diff_group = 5)
 kern <- keRnel::variance_kernel(variance = 1) * keRnel::se_kernel(length_scale = 1)
 posterior <- posterior_mean(data, kern)
-samples <- sample_posterior(posterior, n = 300)
-compute_group_diff_samples(samples, energy_metric())
+draws <- sample_posterior(posterior, n = 300)
+compute_group_diff_samples(draws, energy_metric())
+#> <BayesOmics comparisons> 1 of 1 Feature(s)
+#> 
+#> -- Feature Feature_1 --
 #>          1        2
-#> 1  0.00000 19.81038
-#> 2 19.81038  0.00000
+#> 1  0.00000 21.78112
+#> 2 21.78112  0.00000
+#> 
+#> log: empty
 ```

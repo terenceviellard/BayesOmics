@@ -8,9 +8,7 @@ densities (not an approximation specific to Gaussians): since
 [`ovl_metric`](https://terenceviellard.github.io/BayesOmics/reference/ovl_metric.md)
 already computes \\\int\min(f,g)\\dx\\ in closed form, TVD is just
 `1 - ` that value – a thin decorator around it rather than a new
-closed-form derivation. Forwards
-[`requires_shared_kernel`](https://terenceviellard.github.io/BayesOmics/reference/evaluate_metric.md)/[`is_symmetric_metric`](https://terenceviellard.github.io/BayesOmics/reference/evaluate_metric.md)
-to the wrapped metric.
+closed-form derivation. Forwards the wrapped metric.
 
 ## Usage
 

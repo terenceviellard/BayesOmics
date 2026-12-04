@@ -5,13 +5,15 @@ data. It places a kernel over the feature dimension (genomic position,
 mass-to-charge ratio, retention time, …) to capture correlation
 structure, fits that kernel by maximum likelihood, and computes a
 posterior profile per group. Groups are then compared as complete
-multivariate profiles via an overlapping coefficient (OVL), giving a
-single, interpretable differential-analysis statistic per region.
+multivariate profiles via a distance between their posteriors
+(normalised Wasserstein by default), giving a single, interpretable
+differential-analysis statistic per region (an exact overlapping
+coefficient, OVL, is available for a single position).
 
 The analysis runs in four steps: simulate or load the data, fit the
 kernel hyperparameters, compute one posterior per group, then compare
-the groups with a distance between posteriors (OVL or normalised
-Wasserstein).
+the groups with a distance between posteriors (normalised Wasserstein by
+default).
 
 ## When to use BayesOmics
 
@@ -23,7 +25,8 @@ ignore that structure and multiply the number of comparisons. BayesOmics
 instead models the whole region jointly: it fits a kernel over the
 feature axis to capture the correlation pattern, then derives one
 posterior profile per group and compares groups as complete multivariate
-objects via a single overlapping coefficient (OVL).
+objects via a single distance between posteriors (normalised Wasserstein
+by default).
 
 Typical use cases:
 
@@ -34,15 +37,44 @@ Typical use cases:
 - Any experiment where the signal is expected to vary smoothly across
   the feature axis
 
+## Input format
+
+One row per measurement, with these columns (names are not
+case-sensitive):
+
+- `Group`: the condition being compared (required);
+- `Sample`: the replicate within a group (required);
+- `Output`: the measured value (required);
+- `Input` (or `Input_<name>` for several inputs, e.g. `Input_day`,
+  `Input_pos`): the position of the measurement along the axis the
+  kernel acts on. Omit it for a univariate analysis;
+- `Feature` (optional): the analysed unit, e.g. a protein. Each
+  `Feature` is an independent analysis:
+  [`fit_kernel()`](https://terenceviellard.github.io/BayesOmics/reference/fit_kernel.md),
+  [`posterior_mean()`](https://terenceviellard.github.io/BayesOmics/reference/posterior_mean.md)
+  and the comparisons loop over the Features and return one result per
+  Feature, with a `$log` of the Features that failed or were skipped;
+- `Block` (optional): a label splitting the positions of a Feature into
+  independent chunks. Each block gets its own kernel, and the blocks are
+  combined into one posterior (positions in different blocks are treated
+  as independent).
+
+BayesOmics identifies positions internally (`.id`, built from the exact
+`Input` values), so there is no `ID` column to supply.
+
 ## Key assumptions
 
-- Groups measured at the **same set of Input values** (same feature
-  positions) share one kernel matrix, which allows the exact closed-form
-  OVL; otherwise the OVL is estimated by Monte Carlo automatically.
-- Within a group, every feature (`ID`) must have the **same number of
-  replicates** (`Sample`).
-- Groups being compared must cover the **same set of IDs**.Groups may
-  have different numbers of replicates.
+- Each **Feature** is analysed on its own: a Feature that fails (e.g. a
+  constant output) is recorded in the log and does not stop the others.
+- Positions in different **Blocks** are independent: choose blocks so
+  that correlation between them is negligible.
+- Within a group, every position must have the **same number of
+  replicates** (`Sample`); use `incomplete = "drop"` to discard
+  incomplete replicates instead of stopping.
+- Groups being compared must cover the **same set of positions**. Groups
+  may have different numbers of replicates.
+- The noise is part of the kernel
+  (e.g. `+ keRnel::white_noise_kernel()`).
 
 See
 [Troubleshooting](https://terenceviellard.github.io/BayesOmics/articles/troubleshooting.html)
@@ -53,17 +85,17 @@ for the exact error raised when these conditions are not met.
 [![Simulate or load](reference/figures/home-load.png)**1 - Simulate or
 load**  
 Build the long-format table from a simulation or your
-data.](https://terenceviellard.github.io/BayesOmics/articles/03_real_data.html)
+data.](https://terenceviellard.github.io/BayesOmics/articles/real_data.html)
 
 [![Fit the kernel](reference/figures/home-kernel.png)**2 - Fit the
 kernel**  
 Choose a kernel and learn its hyperparameters from the
-data.](https://terenceviellard.github.io/BayesOmics/articles/08_kernel_choice.html)
+data.](https://terenceviellard.github.io/BayesOmics/articles/kernel_choice.html)
 
 [![Compare groups](reference/figures/home-compare.png)**3 - Compare
 groups**  
 Posteriors and distances between them, for two groups or
-many.](https://terenceviellard.github.io/BayesOmics/articles/05_multi_group.html)
+many.](https://terenceviellard.github.io/BayesOmics/articles/multi_group.html)
 
 [![Visualize](reference/figures/home-visualize.png)**4 - Visualize**  
 The key figures at a glance, each linking to its
@@ -72,7 +104,7 @@ article.](https://terenceviellard.github.io/BayesOmics/articles/gallery.html)
 New to the model? Read
 [Concepts](https://terenceviellard.github.io/BayesOmics/articles/concepts.html)
 first, then the [Basic
-pipeline](https://terenceviellard.github.io/BayesOmics/articles/01_basic_pipeline.html).
+pipeline](https://terenceviellard.github.io/BayesOmics/articles/basic_pipeline.html).
 The full function list is in the
 [Reference](https://terenceviellard.github.io/BayesOmics/reference/index.html).
 
@@ -98,9 +130,11 @@ CRAN dependencies: `mvtnorm`, `ggplot2`, `dplyr`, `gridExtra`.
 
 | Vignette | What you will find |
 |----|----|
-| [01 Basic pipeline](https://terenceviellard.github.io/BayesOmics/articles/01_basic_pipeline.html) | The complete two-group walkthrough - kernel choice, hyperparameter fitting, posterior computation, [`group_diff()`](https://terenceviellard.github.io/BayesOmics/reference/group_diff.md). |
-| [05 More than two groups](https://terenceviellard.github.io/BayesOmics/articles/05_multi_group.html) | Reading a [`group_diff()`](https://terenceviellard.github.io/BayesOmics/reference/group_diff.md) matrix and [`plot_multi_diff()`](https://terenceviellard.github.io/BayesOmics/reference/plot_multi_diff.md) output for more than two groups (e.g. a dose-response design). |
-| [07 Unequal sample sizes](https://terenceviellard.github.io/BayesOmics/articles/07_unequal_sample_size.html) | How unbalanced designs affect posterior width and the OVL, and why the comparison remains valid with unequal sample sizes. |
+| [01 Basic pipeline](https://terenceviellard.github.io/BayesOmics/articles/basic_pipeline.html) | The complete two-group walkthrough - kernel choice, hyperparameter fitting, posterior computation, [`group_diff()`](https://terenceviellard.github.io/BayesOmics/reference/group_diff.md). |
+| [05 More than two groups](https://terenceviellard.github.io/BayesOmics/articles/multi_group.html) | Reading a [`group_diff()`](https://terenceviellard.github.io/BayesOmics/reference/group_diff.md) matrix and [`plot_multi_diff()`](https://terenceviellard.github.io/BayesOmics/reference/plot_multi_diff.md) output for more than two groups (e.g. a dose-response design). |
+| [06 Interpreting scores](https://terenceviellard.github.io/BayesOmics/articles/interpret_scores.html) | Ranking many Features by their Wasserstein score, reading the distribution of scores and choosing a threshold. |
+| [07 Unequal sample sizes](https://terenceviellard.github.io/BayesOmics/articles/unequal_sample_size.html) | How unbalanced designs affect posterior width and the distance, and why the comparison remains valid with unequal sample sizes. |
+| [10 Several covariance structures](https://terenceviellard.github.io/BayesOmics/articles/covariance_structures.html) | One kernel per `Block` of positions, to mix smooth and rough regions in one analysis. |
 | [Troubleshooting](https://terenceviellard.github.io/BayesOmics/articles/troubleshooting.html) | Exact error messages you may encounter, what causes each of them, and the targeted fix. |
 
 # Package index
@@ -115,37 +149,38 @@ CRAN dependencies: `mvtnorm`, `ggplot2`, `dplyr`, `gridExtra`.
 ## Fit the kernel
 
 - [`fit_kernel()`](https://terenceviellard.github.io/BayesOmics/reference/fit_kernel.md)
-  : Optimize Hyperparameters for a kernel (with additive kernel support)
-- [`fit_block_posterior()`](https://terenceviellard.github.io/BayesOmics/reference/fit_block_posterior.md)
-  : Fit Independent Posteriors per Block
+  : Optimize the Kernel Hyperparameters
+- [`print(`*`<bayesomics_fit_set>`*`)`](https://terenceviellard.github.io/BayesOmics/reference/print.bayesomics_fit_set.md)
+  [`print(`*`<bayesomics_block_kernels>`*`)`](https://terenceviellard.github.io/BayesOmics/reference/print.bayesomics_fit_set.md)
+  : Print the Kernels Fitted for Several Features or Blocks
 
 ## Posterior
 
 - [`posterior_mean()`](https://terenceviellard.github.io/BayesOmics/reference/posterior_mean.md)
   : Compute Posterior Means for Different Groups
 - [`sample_posterior()`](https://terenceviellard.github.io/BayesOmics/reference/sample_posterior.md)
-  : Sample from a Normal multivariate distribution
-- [`get_muk_block()`](https://terenceviellard.github.io/BayesOmics/reference/get_muk_block.md)
-  : Concatenate Per-Block Posterior Means for a Group
-- [`get_sigmak_block()`](https://terenceviellard.github.io/BayesOmics/reference/get_sigmak_block.md)
-  : Reconstruct Per-Block Posterior Covariances for a Group
+  : Draw from the Posterior Distribution of Each Group
+- [`get_sigmak()`](https://terenceviellard.github.io/BayesOmics/reference/get_sigmak.md)
+  : Posterior covariance of one group
 - [`print(`*`<bayesomics_posterior>`*`)`](https://terenceviellard.github.io/BayesOmics/reference/print.bayesomics_posterior.md)
   : Print a BayesOmics Posterior Object
+- [`print(`*`<bayesomics_posterior_set>`*`)`](https://terenceviellard.github.io/BayesOmics/reference/print.bayesomics_posterior_set.md)
+  : Print the Posteriors of Several Features
 
 ## Differential analysis
 
 - [`group_diff()`](https://terenceviellard.github.io/BayesOmics/reference/group_diff.md)
-  : Compare Two Groups' Posteriors, with a Sensible Default Metric
+  : Compare the Groups of a Posterior, with a Sensible Default Metric
 - [`compute_group_diff()`](https://terenceviellard.github.io/BayesOmics/reference/compute_group_diff.md)
   : Compute a Pairwise Group-Difference Metric
 - [`compute_group_diff_samples()`](https://terenceviellard.github.io/BayesOmics/reference/compute_group_diff_samples.md)
   : Compute a Pairwise Draw-Based Group-Difference Metric
 - [`compute_multi_diff()`](https://terenceviellard.github.io/BayesOmics/reference/compute_multi_diff.md)
   : Compute the Multivariate Distribution of Group Differences
-- [`calculate_group_overlaps()`](https://terenceviellard.github.io/BayesOmics/reference/calculate_group_overlaps.md)
-  : Compute Overlapping Coefficient between Groups
 - [`print(`*`<group_diff_result>`*`)`](https://terenceviellard.github.io/BayesOmics/reference/print.group_diff_result.md)
   : Print a Group-Difference Result
+- [`print(`*`<bayesomics_diff_set>`*`)`](https://terenceviellard.github.io/BayesOmics/reference/print.bayesomics_diff_set.md)
+  : Print Comparisons or Draws Differences of Several Features
 
 ## Distance metrics
 
@@ -167,8 +202,8 @@ CRAN dependencies: `mvtnorm`, `ggplot2`, `dplyr`, `gridExtra`.
   : Mean Absolute Difference of Means Metric
 - [`tvd_metric()`](https://terenceviellard.github.io/BayesOmics/reference/tvd_metric.md)
   : Total Variation Distance
-- [`per_feature_metric()`](https://terenceviellard.github.io/BayesOmics/reference/per_feature_metric.md)
-  : Per-Feature-Normalized Metric
+- [`normalised_metric()`](https://terenceviellard.github.io/BayesOmics/reference/normalised_metric.md)
+  : Normalised Metric
 - [`marginal_metric()`](https://terenceviellard.github.io/BayesOmics/reference/marginal_metric.md)
   : Marginal-Averaged Metric
 - [`significant_fraction_metric()`](https://terenceviellard.github.io/BayesOmics/reference/significant_fraction_metric.md)
@@ -180,31 +215,10 @@ CRAN dependencies: `mvtnorm`, `ggplot2`, `dplyr`, `gridExtra`.
 - [`sliced_wasserstein_metric()`](https://terenceviellard.github.io/BayesOmics/reference/sliced_wasserstein_metric.md)
   : Sliced Wasserstein Distance Metric
 - [`evaluate_metric()`](https://terenceviellard.github.io/BayesOmics/reference/evaluate_metric.md)
-  [`requires_shared_kernel()`](https://terenceviellard.github.io/BayesOmics/reference/evaluate_metric.md)
   [`is_symmetric_metric()`](https://terenceviellard.github.io/BayesOmics/reference/evaluate_metric.md)
   : Group-Difference Metrics for BayesOmics Posteriors
 - [`evaluate_sample_metric()`](https://terenceviellard.github.io/BayesOmics/reference/evaluate_sample_metric.md)
   : Draw-Based Group-Difference Metrics
-
-## Block-diagonal partitioning
-
-- [`partition_by_id()`](https://terenceviellard.github.io/BayesOmics/reference/partition_by_id.md)
-  : Explicit Manual ID-to-Block Assignment
-- [`partition_by_range()`](https://terenceviellard.github.io/BayesOmics/reference/partition_by_range.md)
-  : Partition IDs by Slicing Input into Ranges
-- [`partition_dbscan()`](https://terenceviellard.github.io/BayesOmics/reference/partition_dbscan.md)
-  : Partition IDs by Density-Based Clustering (Reserved, Not
-  Implemented)
-- [`partition_dense()`](https://terenceviellard.github.io/BayesOmics/reference/partition_dense.md)
-  : Dense Partition (a Single Block)
-- [`partition_diagonal()`](https://terenceviellard.github.io/BayesOmics/reference/partition_diagonal.md)
-  : Diagonal Partition (One Block per ID)
-- [`partition_from_annotation()`](https://terenceviellard.github.io/BayesOmics/reference/partition_from_annotation.md)
-  : Partition IDs from an External Annotation
-- [`resolve_partition()`](https://terenceviellard.github.io/BayesOmics/reference/resolve_partition.md)
-  : Resolve a Partition Strategy into a Block Assignment
-- [`as_block_diag_matrix()`](https://terenceviellard.github.io/BayesOmics/reference/as_block_diag_matrix.md)
-  : Assemble a Dense Block-Diagonal Covariance Matrix
 
 ## Plots
 
@@ -217,9 +231,11 @@ CRAN dependencies: `mvtnorm`, `ggplot2`, `dplyr`, `gridExtra`.
 - [`plot_multi_diff()`](https://terenceviellard.github.io/BayesOmics/reference/plot_multi_diff.md)
   : Plot a multivariate summary of group differences
 - [`plot_posterior_mean()`](https://terenceviellard.github.io/BayesOmics/reference/plot_posterior_mean.md)
-  : Plot the posterior mean as a function of id
+  : Plot the posterior mean as a function of the input
 - [`plot_posterior_overlap()`](https://terenceviellard.github.io/BayesOmics/reference/plot_posterior_overlap.md)
   : Plot overlaid posterior distributions and their overlap
+- [`print(`*`<bayesomics_plots>`*`)`](https://terenceviellard.github.io/BayesOmics/reference/print.bayesomics_plots.md)
+  : Print a set of BayesOmics plots
 
 # Articles
 
@@ -238,19 +254,19 @@ The model in one page, before any code.
 Your first comparison, from simulated data to your own dataset.
 
 - [01 · Basic pipeline: comparing two groups with a spatial
-  kernel](https://terenceviellard.github.io/BayesOmics/articles/01_basic_pipeline.md):
+  kernel](https://terenceviellard.github.io/BayesOmics/articles/basic_pipeline.md):
 
   The full two-group pipeline on simulated data: kernel, hyperparameter
   fit, posteriors, group comparison.
 
-- [02 · Univariate mode: comparing two groups with no feature
-  axis](https://terenceviellard.github.io/BayesOmics/articles/02_univariate.md):
+- [02 · Univariate mode: comparing two groups with no
+  input](https://terenceviellard.github.io/BayesOmics/articles/univariate.md):
 
-  Compare two groups when there is no feature axis: one scalar per
-  replicate, fitted in closed form.
+  Compare two groups when there is no input: one scalar per replicate,
+  fitted in closed form.
 
 - [03 · Working from real data instead of a
-  simulation](https://terenceviellard.github.io/BayesOmics/articles/03_real_data.md):
+  simulation](https://terenceviellard.github.io/BayesOmics/articles/real_data.md):
 
   Turn your own dataset into the BayesOmics long format, with a
   ready-to-use AI prompt.
@@ -260,25 +276,25 @@ Your first comparison, from simulated data to your own dataset.
 Modelling choices and reading results with several groups.
 
 - [04 · Pooled vs. non-pooled: one kernel for every group, or one per
-  group](https://terenceviellard.github.io/BayesOmics/articles/04_pooled_vs_nonpooled.md):
+  group](https://terenceviellard.github.io/BayesOmics/articles/pooled_vs_nonpooled.md):
 
   One shared kernel for every group, or one independent kernel per
   group: what changes.
 
 - [05 · Comparing more than two
-  groups](https://terenceviellard.github.io/BayesOmics/articles/05_multi_group.md):
+  groups](https://terenceviellard.github.io/BayesOmics/articles/multi_group.md):
 
   Read a pairwise matrix and the multi-group overview plot for three or
   more groups.
 
-- [06 · Choosing a metric: OVL vs.
-  Wasserstein](https://terenceviellard.github.io/BayesOmics/articles/06_metric_choice.md):
+- [06 · Interpreting Wasserstein scores across
+  Features](https://terenceviellard.github.io/BayesOmics/articles/interpret_scores.md):
 
-  Why the joint OVL saturates as features grow, and when to use
-  per-feature Wasserstein.
+  Rank many Features by their Wasserstein score, read the distribution
+  of scores, and choose a threshold.
 
 - [07 · Comparing groups with different sample
-  sizes](https://terenceviellard.github.io/BayesOmics/articles/07_unequal_sample_size.md):
+  sizes](https://terenceviellard.github.io/BayesOmics/articles/unequal_sample_size.md):
 
   Compare groups with different replicate counts and see how it affects
   posterior width.
@@ -288,28 +304,22 @@ Modelling choices and reading results with several groups.
 Other kernels, multi-dimensional inputs and scaling up.
 
 - [08 · Using a kernel other than Squared
-  Exponential](https://terenceviellard.github.io/BayesOmics/articles/08_kernel_choice.md):
+  Exponential](https://terenceviellard.github.io/BayesOmics/articles/kernel_choice.md):
 
   Beyond the Squared Exponential kernel: choosing and composing other
   kernels.
 
 - [09 · Input with more than one
-  dimension](https://terenceviellard.github.io/BayesOmics/articles/09_multi_dim_input.md):
+  dimension](https://terenceviellard.github.io/BayesOmics/articles/multi_dim_input.md):
 
   Features located by several covariates at once, and why the kernel
   factorizes on a grid.
 
-- [10 · Scaling up with a block-diagonal
-  partition](https://terenceviellard.github.io/BayesOmics/articles/10_block_diagonal.md):
+- [10 · Several covariance structures in one
+  analysis](https://terenceviellard.github.io/BayesOmics/articles/covariance_structures.md):
 
-  Split many features into independent blocks to fit and compare at
-  scale.
-
-- [11 · Performance at a
-  glance](https://terenceviellard.github.io/BayesOmics/articles/11_performance.md):
-
-  Timings versus feature count, and when to switch to block-diagonal
-  fitting.
+  Give each Block of positions its own kernel, to mix smooth and rough
+  regions in one analysis.
 
 ### Gallery
 

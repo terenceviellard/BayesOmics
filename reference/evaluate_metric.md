@@ -4,30 +4,19 @@ A `distance_metric` is a lightweight S3 object describing *which*
 pairwise divergence/distance to compute between two groups' Gaussian
 posteriors, without itself holding any data. Pass one to
 [`compute_group_diff`](https://terenceviellard.github.io/BayesOmics/reference/compute_group_diff.md)
-(or, for sample-based metrics,
+(or, for draw-based metrics,
 [`compute_group_diff_samples`](https://terenceviellard.github.io/BayesOmics/reference/compute_group_diff_samples.md))
 to get a full group x group matrix of values.
 
-Three S3 generics drive the dispatch, each with a default method so a
-new metric only needs to implement `evaluate_metric`:
+Two S3 generics drive the dispatch, each with a default method so a new
+metric only needs to implement `evaluate_metric`:
 
-- `evaluate_metric(metric, mu1, mu2, Sigma1, Sigma2, scale1, scale2, same_kernel, ...)`:
+- `evaluate_metric(metric, mu1, mu2, Sigma1, Sigma2, ...)`:
 
   Computes the metric's value for one ordered pair of groups.
-  `mu1`/`mu2` are the groups' posterior means (aligned by ID),
-  `Sigma1`/`Sigma2` their posterior covariances (from the internal
-  `get_sigmak()` helper), `scale1`/`scale2` the `n_obs + lambda_0`
-  divisors from
-  [`posterior_mean`](https://terenceviellard.github.io/BayesOmics/reference/posterior_mean.md),
-  and `same_kernel` whether the two groups share the same `kernel_key`.
-
-- `requires_shared_kernel(metric)`:
-
-  `TRUE` if the metric has no valid formula at all unless the two groups
-  share the same `kernel_key` (no metric here needs this –
-  [`ovl_metric`](https://terenceviellard.github.io/BayesOmics/reference/ovl_metric.md)
-  instead switches internally to a Monte Carlo/KDE fallback when they
-  don't, see its own documentation). Defaults to `FALSE`.
+  `mu1`/`mu2` are the groups' posterior means (aligned by position),
+  `Sigma1`/`Sigma2` their posterior covariances (from
+  [`get_sigmak()`](https://terenceviellard.github.io/BayesOmics/reference/get_sigmak.md)).
 
 - `is_symmetric_metric(metric)`:
 
@@ -42,19 +31,7 @@ new metric only needs to implement `evaluate_metric`:
 ## Usage
 
 ``` r
-evaluate_metric(
-  metric,
-  mu1,
-  mu2,
-  Sigma1,
-  Sigma2,
-  scale1 = NULL,
-  scale2 = NULL,
-  same_kernel = FALSE,
-  ...
-)
-
-requires_shared_kernel(metric)
+evaluate_metric(metric, mu1, mu2, Sigma1, Sigma2, ...)
 
 is_symmetric_metric(metric)
 ```
@@ -67,21 +44,13 @@ is_symmetric_metric(metric)
 
 - mu1, mu2:
 
-  Named numeric vectors, the two groups' posterior means (same IDs).
+  Named numeric vectors, the two groups' posterior means (same
+  positions).
 
 - Sigma1, Sigma2:
 
-  The two groups' posterior covariance matrices (same ID order as
+  The two groups' posterior covariance matrices (same position order as
   `mu1`/`mu2`).
-
-- scale1, scale2:
-
-  The two groups' posterior scale (`n_obs + lambda_0`); `NULL` if
-  unavailable.
-
-- same_kernel:
-
-  Whether the two groups share the same `kernel_key`.
 
 - ...:
 
@@ -90,5 +59,4 @@ is_symmetric_metric(metric)
 ## Value
 
 `evaluate_metric()` returns a single numeric value.
-`requires_shared_kernel()`/`is_symmetric_metric()` return a single
-logical.
+`is_symmetric_metric()` returns a single logical.

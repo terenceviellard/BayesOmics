@@ -15,7 +15,7 @@
     </button>
 
     <div id="navbar" class="collapse navbar-collapse ms-3">
-      <ul class="navbar-nav me-auto"><li class="nav-item"><a class="nav-link" href="../articles/01_basic_pipeline.html">Get started</a></li>
+      <ul class="navbar-nav me-auto"><li class="nav-item"><a class="nav-link" href="../articles/basic_pipeline.html">Get started</a></li>
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><hr class="dropdown-divider"></li>
@@ -23,21 +23,20 @@
     <li><a class="dropdown-item" href="../articles/concepts.html">Concepts: the model in one page</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Beginner</h6></li>
-    <li><a class="dropdown-item" href="../articles/01_basic_pipeline.html">01 · Basic pipeline: comparing two groups with a spatial kernel</a></li>
-    <li><a class="dropdown-item" href="../articles/02_univariate.html">02 · Univariate mode: comparing two groups with no feature axis</a></li>
-    <li><a class="dropdown-item" href="../articles/03_real_data.html">03 · Working from real data instead of a simulation</a></li>
+    <li><a class="dropdown-item" href="../articles/basic_pipeline.html">01 · Basic pipeline: comparing two groups with a spatial kernel</a></li>
+    <li><a class="dropdown-item" href="../articles/univariate.html">02 · Univariate mode: comparing two groups with no input</a></li>
+    <li><a class="dropdown-item" href="../articles/real_data.html">03 · Working from real data instead of a simulation</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Intermediate</h6></li>
-    <li><a class="dropdown-item" href="../articles/04_pooled_vs_nonpooled.html">04 · Pooled vs. non-pooled: one kernel for every group, or one per group</a></li>
-    <li><a class="dropdown-item" href="../articles/05_multi_group.html">05 · Comparing more than two groups</a></li>
-    <li><a class="dropdown-item" href="../articles/06_metric_choice.html">06 · Choosing a metric: OVL vs. Wasserstein</a></li>
-    <li><a class="dropdown-item" href="../articles/07_unequal_sample_size.html">07 · Comparing groups with different sample sizes</a></li>
+    <li><a class="dropdown-item" href="../articles/pooled_vs_nonpooled.html">04 · Pooled vs. non-pooled: one kernel for every group, or one per group</a></li>
+    <li><a class="dropdown-item" href="../articles/multi_group.html">05 · Comparing more than two groups</a></li>
+    <li><a class="dropdown-item" href="../articles/interpret_scores.html">06 · Interpreting Wasserstein scores across Features</a></li>
+    <li><a class="dropdown-item" href="../articles/unequal_sample_size.html">07 · Comparing groups with different sample sizes</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Advanced</h6></li>
-    <li><a class="dropdown-item" href="../articles/08_kernel_choice.html">08 · Using a kernel other than Squared Exponential</a></li>
-    <li><a class="dropdown-item" href="../articles/09_multi_dim_input.html">09 · Input with more than one dimension</a></li>
-    <li><a class="dropdown-item" href="../articles/10_block_diagonal.html">10 · Scaling up with a block-diagonal partition</a></li>
-    <li><a class="dropdown-item" href="../articles/11_performance.html">11 · Performance at a glance</a></li>
+    <li><a class="dropdown-item" href="../articles/kernel_choice.html">08 · Using a kernel other than Squared Exponential</a></li>
+    <li><a class="dropdown-item" href="../articles/multi_dim_input.html">09 · Input with more than one dimension</a></li>
+    <li><a class="dropdown-item" href="../articles/covariance_structures.html">10 · Several covariance structures in one analysis</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Gallery</h6></li>
     <li><a class="dropdown-item" href="../articles/gallery.html">Gallery</a></li>
@@ -95,14 +94,14 @@
           <code><a href="fit_kernel.html">fit_kernel()</a></code>
 
         </dt>
-        <dd>Optimize Hyperparameters for a kernel (with additive kernel support)</dd>
+        <dd>Optimize the Kernel Hyperparameters</dd>
 
         <dt>
 
-          <code><a href="fit_block_posterior.html">fit_block_posterior()</a></code>
+          <code><a href="print.bayesomics_fit_set.html">print(<i>&lt;bayesomics_fit_set&gt;</i>)</a></code> <code><a href="print.bayesomics_fit_set.html">print(<i>&lt;bayesomics_block_kernels&gt;</i>)</a></code>
 
         </dt>
-        <dd>Fit Independent Posteriors per Block</dd>
+        <dd>Print the Kernels Fitted for Several Features or Blocks</dd>
       </dl></div><div class="section level2">
       <h2 id="posterior">Posterior<a class="anchor" aria-label="anchor" href="#posterior"></a></h2>
 
@@ -125,21 +124,14 @@
           <code><a href="sample_posterior.html">sample_posterior()</a></code>
 
         </dt>
-        <dd>Sample from a Normal multivariate distribution</dd>
+        <dd>Draw from the Posterior Distribution of Each Group</dd>
 
         <dt>
 
-          <code><a href="get_muk_block.html">get_muk_block()</a></code>
+          <code><a href="get_sigmak.html">get_sigmak()</a></code>
 
         </dt>
-        <dd>Concatenate Per-Block Posterior Means for a Group</dd>
-
-        <dt>
-
-          <code><a href="get_sigmak_block.html">get_sigmak_block()</a></code>
-
-        </dt>
-        <dd>Reconstruct Per-Block Posterior Covariances for a Group</dd>
+        <dd>Posterior covariance of one group</dd>
 
         <dt>
 
@@ -147,6 +139,13 @@
 
         </dt>
         <dd>Print a BayesOmics Posterior Object</dd>
+
+        <dt>
+
+          <code><a href="print.bayesomics_posterior_set.html">print(<i>&lt;bayesomics_posterior_set&gt;</i>)</a></code>
+
+        </dt>
+        <dd>Print the Posteriors of Several Features</dd>
       </dl></div><div class="section level2">
       <h2 id="differential-analysis">Differential analysis<a class="anchor" aria-label="anchor" href="#differential-analysis"></a></h2>
 
@@ -162,7 +161,7 @@
           <code><a href="group_diff.html">group_diff()</a></code>
 
         </dt>
-        <dd>Compare Two Groups' Posteriors, with a Sensible Default Metric</dd>
+        <dd>Compare the Groups of a Posterior, with a Sensible Default Metric</dd>
 
         <dt>
 
@@ -187,17 +186,17 @@
 
         <dt>
 
-          <code><a href="calculate_group_overlaps.html">calculate_group_overlaps()</a></code>
-
-        </dt>
-        <dd>Compute Overlapping Coefficient between Groups</dd>
-
-        <dt>
-
           <code><a href="print.group_diff_result.html">print(<i>&lt;group_diff_result&gt;</i>)</a></code>
 
         </dt>
         <dd>Print a Group-Difference Result</dd>
+
+        <dt>
+
+          <code><a href="print.bayesomics_diff_set.html">print(<i>&lt;bayesomics_diff_set&gt;</i>)</a></code>
+
+        </dt>
+        <dd>Print Comparisons or Draws Differences of Several Features</dd>
       </dl></div><div class="section level2">
       <h2 id="distance-metrics">Distance metrics<a class="anchor" aria-label="anchor" href="#distance-metrics"></a></h2>
 
@@ -273,10 +272,10 @@
 
         <dt>
 
-          <code><a href="per_feature_metric.html">per_feature_metric()</a></code>
+          <code><a href="normalised_metric.html">normalised_metric()</a></code>
 
         </dt>
-        <dd>Per-Feature-Normalized Metric</dd>
+        <dd>Normalised Metric</dd>
 
         <dt>
 
@@ -315,7 +314,7 @@
 
         <dt>
 
-          <code><a href="evaluate_metric.html">evaluate_metric()</a></code> <code><a href="evaluate_metric.html">requires_shared_kernel()</a></code> <code><a href="evaluate_metric.html">is_symmetric_metric()</a></code>
+          <code><a href="evaluate_metric.html">evaluate_metric()</a></code> <code><a href="evaluate_metric.html">is_symmetric_metric()</a></code>
 
         </dt>
         <dd>Group-Difference Metrics for BayesOmics Posteriors</dd>
@@ -326,71 +325,6 @@
 
         </dt>
         <dd>Draw-Based Group-Difference Metrics</dd>
-      </dl></div><div class="section level2">
-      <h2 id="block-diagonal-partitioning">Block-diagonal partitioning<a class="anchor" aria-label="anchor" href="#block-diagonal-partitioning"></a></h2>
-
-
-
-      <dl></dl></div><div class="section level2">
-
-
-
-
-      <dl><dt>
-
-          <code><a href="partition_by_id.html">partition_by_id()</a></code>
-
-        </dt>
-        <dd>Explicit Manual ID-to-Block Assignment</dd>
-
-        <dt>
-
-          <code><a href="partition_by_range.html">partition_by_range()</a></code>
-
-        </dt>
-        <dd>Partition IDs by Slicing Input into Ranges</dd>
-
-        <dt>
-
-          <code><a href="partition_dbscan.html">partition_dbscan()</a></code>
-
-        </dt>
-        <dd>Partition IDs by Density-Based Clustering (Reserved, Not Implemented)</dd>
-
-        <dt>
-
-          <code><a href="partition_dense.html">partition_dense()</a></code>
-
-        </dt>
-        <dd>Dense Partition (a Single Block)</dd>
-
-        <dt>
-
-          <code><a href="partition_diagonal.html">partition_diagonal()</a></code>
-
-        </dt>
-        <dd>Diagonal Partition (One Block per ID)</dd>
-
-        <dt>
-
-          <code><a href="partition_from_annotation.html">partition_from_annotation()</a></code>
-
-        </dt>
-        <dd>Partition IDs from an External Annotation</dd>
-
-        <dt>
-
-          <code><a href="resolve_partition.html">resolve_partition()</a></code>
-
-        </dt>
-        <dd>Resolve a Partition Strategy into a Block Assignment</dd>
-
-        <dt>
-
-          <code><a href="as_block_diag_matrix.html">as_block_diag_matrix()</a></code>
-
-        </dt>
-        <dd>Assemble a Dense Block-Diagonal Covariance Matrix</dd>
       </dl></div><div class="section level2">
       <h2 id="plots">Plots<a class="anchor" aria-label="anchor" href="#plots"></a></h2>
 
@@ -434,7 +368,7 @@
           <code><a href="plot_posterior_mean.html">plot_posterior_mean()</a></code>
 
         </dt>
-        <dd>Plot the posterior mean as a function of id</dd>
+        <dd>Plot the posterior mean as a function of the input</dd>
 
         <dt>
 
@@ -442,6 +376,13 @@
 
         </dt>
         <dd>Plot overlaid posterior distributions and their overlap</dd>
+
+        <dt>
+
+          <code><a href="print.bayesomics_plots.html">print(<i>&lt;bayesomics_plots&gt;</i>)</a></code>
+
+        </dt>
+        <dd>Print a set of BayesOmics plots</dd>
       </dl></div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
     </nav></aside></div>

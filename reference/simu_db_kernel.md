@@ -4,36 +4,32 @@ Simulate a complete training dataset, similar to
 [`simu_db()`](https://terenceviellard.github.io/BayesOmics/reference/simu_db.md),
 but consistent with the generative model underlying
 [`posterior_mean`](https://terenceviellard.github.io/BayesOmics/reference/posterior_mean.md):
-for each group, the vector of Output values across the `nb_id` ids
-(indexed by their Input position) is drawn jointly from a multivariate
-normal distribution whose covariance is given by the kernel applied
-pairwise to the (shared, per-id) Input values, plus independent
-measurement noise. Each replicate is an independent draw of that same
-distribution: \$\$y_n \mid \mu_g \sim \mathcal{N}(\mu_g,\\
-\Sigma\_\theta + \sigma^2 I), \quad n = 1,\dots,N_g\$\$ where
-\\\Sigma\_\theta\\ is the kernel matrix over the (shared) Input values
-and \\\sigma^2\\ is `var_sample`. This makes \\\Sigma\_\theta\\ – not
-just the Input values – shared across every group, exactly as assumed by
-[`posterior_mean`](https://terenceviellard.github.io/BayesOmics/reference/posterior_mean.md)
-and required by
-[`calculate_group_overlaps`](https://terenceviellard.github.io/BayesOmics/reference/calculate_group_overlaps.md).
+for each feature and group, the vector of Output values across the
+`nb_position` positions is drawn jointly from a multivariate normal
+distribution whose covariance is given by the kernel applied pairwise to
+the (shared) positions, plus independent measurement noise. Each
+replicate is an independent draw of that same distribution: \$\$y_n \mid
+\mu_g \sim \mathcal{N}(\mu_g,\\ \Sigma\_\theta + \sigma^2 I), \quad n =
+1,\dots,N_g\$\$ where \\\Sigma\_\theta\\ is the kernel matrix over the
+positions and \\\sigma^2\\ is `var_sample`. \\\Sigma\_\theta\\ is shared
+across every group.
 
 By default (`mu_random = FALSE`) the per-group mean \\\mu_g\\ is a
-deterministic per-id baseline shifted by the corresponding element of
-`diff_group`. Setting `mu_random = TRUE` instead draws \\\mu_g\\ from
-the conjugate prior, \\\mu_g \sim \mathcal{N}(\mu_0,\\
-\Sigma\_\theta/\lambda_0)\\ (plus the group shift) – useful for
-validating the posterior's frequentist coverage against the true
-\\\mu_g\\.
+constant baseline shifted by the corresponding element of `diff_group`.
+Setting `mu_random = TRUE` instead draws \\\mu_g\\ from the conjugate
+prior, \\\mu_g \sim \mathcal{N}(\mu_0,\\ \Sigma\_\theta/\lambda_0)\\
+(plus the group shift) – useful for validating the posterior's
+frequentist coverage against the true \\\mu_g\\.
 
 ## Usage
 
 ``` r
 simu_db_kernel(
-  nb_id = 5,
+  nb_feature = 1,
+  nb_position = 5,
+  nb_input = 1,
   nb_group = 2,
   nb_sample = 5,
-  nb_dim = 1,
   range_output = c(0, 50),
   range_input = c(0, 50),
   diff_group = 3,
@@ -51,9 +47,22 @@ simu_db_kernel(
 
 ## Arguments
 
-- nb_id:
+- nb_feature:
 
-  An integer, indicating the number of features (ids) in the data.
+  An integer, the number of features (independent analyses, same
+  positions).
+
+- nb_position:
+
+  An integer, the number of positions at which each feature is observed.
+
+- nb_input:
+
+  An integer, the number of input columns (at least 1 here: a kernel
+  needs an input). `1` gives a column `Input`, more give `Input_1`,
+  `Input_2`, .... The kernel is evaluated on the
+  `nb_position x nb_input` matrix of positions (isotropic by default,
+  unless `kernel` is an `ard_kernel()` or similar).
 
 - nb_group:
 
@@ -66,18 +75,6 @@ simu_db_kernel(
   the number of replicates for group `g` independently, enabling
   unbalanced designs.
 
-- nb_dim:
-
-  An integer, indicating the number of Input dimensions per id. Defaults
-  to `1` (a single scalar Input per id, emitted with `Input_ID = 1`).
-  For `nb_dim > 1`, the kernel is evaluated directly on the
-  `nb_id x nb_dim` matrix of positions (isotropic by default: a single
-  shared `length_scale` across every dimension, unless `kernel` itself
-  is an `ard_kernel()` or similar). `range_input` is applied
-  independently to every dimension (each dimension's column of positions
-  is drawn independently, not as globally-distinct D-dimensional
-  tuples).
-
 - range_output:
 
   A 2-element vector; its midpoint is used as the default baseline mean
@@ -85,9 +82,10 @@ simu_db_kernel(
 
 - range_input:
 
-  A 2-element vector, indicating the range from which Input values are
-  drawn for each feature and each dimension. Ignored for the integer
-  dimension when `integer_input = TRUE`.
+  Range from which the input values are drawn: a vector of length 2
+  applied to every input, or a list with one such vector per input. Each
+  input is drawn independently. Ignored for the integer dimension when
+  `integer_input = TRUE`.
 
 - diff_group:
 
@@ -116,8 +114,8 @@ simu_db_kernel(
 
 - mu_0:
 
-  Baseline mean shared by every id (deterministic case) or prior mean
-  (`mu_random = TRUE`); defaults to the midpoint of `range_output`.
+  Baseline mean shared by every position (deterministic case) or prior
+  mean (`mu_random = TRUE`); defaults to the midpoint of `range_output`.
 
 - lambda_0:
 
@@ -137,32 +135,31 @@ simu_db_kernel(
 
 - integer_input:
 
-  Logical. If `TRUE`, Input values are distinct integers drawn from
+  Logical. If `TRUE`, input values are distinct integers drawn from
   `[ceiling(range_input[1]), floor(range_input[2])]`. If `FALSE`
-  (default), Input values are continuous uniform draws. See also
+  (default), input values are continuous uniform draws. See also
   `input_grid`.
 
 - input_grid:
 
   Logical. Only used when `integer_input = TRUE`. If `FALSE` (default),
   integers are sampled uniformly without replacement (random positions).
-  If `TRUE`, integers are placed on a regular grid of `nb_id` evenly
-  spaced positions across the integer range (deterministic layout).
+  If `TRUE`, integers are placed on a regular grid of `nb_position`
+  evenly spaced values across the integer range (deterministic layout).
 
 ## Value
 
-A data frame of synthetic data with columns `ID`, `Group`, `Sample`,
-`Input_ID`, `Input`, `Output`. Two attributes are attached:
+A data frame with columns `Feature`, `Group`, `Sample`, the input
+column(s) and `Output`. Two attributes are attached, both data frames:
 
 - `mu_true`:
 
-  Named list, one entry per group, each a named vector of true
-  per-feature means.
+  One row per (Feature, Group, position): columns `Feature`, `Group`,
+  the input column(s) and `mu` (the true mean).
 
 - `base_input`:
 
-  An `nb_id x nb_dim` numeric matrix (`rownames = ID`) giving the Input
-  position(s) assigned to each feature.
+  The positions: one row per position, one column per input.
 
 ## Examples
 
@@ -184,9 +181,9 @@ data <- simu_db_kernel(nb_group = 4, diff_group = c(0, 5, 5, 10))
 data <- simu_db_kernel(nb_group = 2, group_labels = c("Control", "Treatment"))
 
 # Integer inputs on a regular grid:
-data <- simu_db_kernel(nb_id = 10, integer_input = TRUE, input_grid = TRUE,
+data <- simu_db_kernel(nb_position = 10, integer_input = TRUE, input_grid = TRUE,
                        range_input = c(0, 100))
 
-# Multi-dimensional Input (D = 2), isotropic kernel:
-data <- simu_db_kernel(nb_dim = 2)
+# Two inputs, one range each, isotropic kernel:
+data <- simu_db_kernel(nb_input = 2, range_input = list(c(0, 10), c(0, 100)))
 ```

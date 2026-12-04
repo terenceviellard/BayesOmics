@@ -38,7 +38,7 @@
 
     <div id="navbar" class="collapse navbar-collapse ms-3">
       <ul class="navbar-nav me-auto">
-<li class="nav-item"><a class="nav-link" href="../articles/01_basic_pipeline.html">Get started</a></li>
+<li class="nav-item"><a class="nav-link" href="../articles/basic_pipeline.html">Get started</a></li>
 <li class="active nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-articles">
@@ -47,21 +47,20 @@
     <li><a class="dropdown-item" href="../articles/concepts.html">Concepts: the model in one page</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Beginner</h6></li>
-    <li><a class="dropdown-item" href="../articles/01_basic_pipeline.html">01 · Basic pipeline: comparing two groups with a spatial kernel</a></li>
-    <li><a class="dropdown-item" href="../articles/02_univariate.html">02 · Univariate mode: comparing two groups with no feature axis</a></li>
-    <li><a class="dropdown-item" href="../articles/03_real_data.html">03 · Working from real data instead of a simulation</a></li>
+    <li><a class="dropdown-item" href="../articles/basic_pipeline.html">01 · Basic pipeline: comparing two groups with a spatial kernel</a></li>
+    <li><a class="dropdown-item" href="../articles/univariate.html">02 · Univariate mode: comparing two groups with no input</a></li>
+    <li><a class="dropdown-item" href="../articles/real_data.html">03 · Working from real data instead of a simulation</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Intermediate</h6></li>
-    <li><a class="dropdown-item" href="../articles/04_pooled_vs_nonpooled.html">04 · Pooled vs. non-pooled: one kernel for every group, or one per group</a></li>
-    <li><a class="dropdown-item" href="../articles/05_multi_group.html">05 · Comparing more than two groups</a></li>
-    <li><a class="dropdown-item" href="../articles/06_metric_choice.html">06 · Choosing a metric: OVL vs. Wasserstein</a></li>
-    <li><a class="dropdown-item" href="../articles/07_unequal_sample_size.html">07 · Comparing groups with different sample sizes</a></li>
+    <li><a class="dropdown-item" href="../articles/pooled_vs_nonpooled.html">04 · Pooled vs. non-pooled: one kernel for every group, or one per group</a></li>
+    <li><a class="dropdown-item" href="../articles/multi_group.html">05 · Comparing more than two groups</a></li>
+    <li><a class="dropdown-item" href="../articles/interpret_scores.html">06 · Interpreting Wasserstein scores across Features</a></li>
+    <li><a class="dropdown-item" href="../articles/unequal_sample_size.html">07 · Comparing groups with different sample sizes</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Advanced</h6></li>
-    <li><a class="dropdown-item" href="../articles/08_kernel_choice.html">08 · Using a kernel other than Squared Exponential</a></li>
-    <li><a class="dropdown-item" href="../articles/09_multi_dim_input.html">09 · Input with more than one dimension</a></li>
-    <li><a class="dropdown-item" href="../articles/10_block_diagonal.html">10 · Scaling up with a block-diagonal partition</a></li>
-    <li><a class="dropdown-item" href="../articles/11_performance.html">11 · Performance at a glance</a></li>
+    <li><a class="dropdown-item" href="../articles/kernel_choice.html">08 · Using a kernel other than Squared Exponential</a></li>
+    <li><a class="dropdown-item" href="../articles/multi_dim_input.html">09 · Input with more than one dimension</a></li>
+    <li><a class="dropdown-item" href="../articles/covariance_structures.html">10 · Several covariance structures in one analysis</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Gallery</h6></li>
     <li><a class="dropdown-item" href="../articles/gallery.html">Gallery</a></li>
@@ -101,83 +100,104 @@ it in practice.</p>
 <div class="section level2">
 <h2 id="the-question">The question<a class="anchor" aria-label="anchor" href="#the-question"></a>
 </h2>
-<p>You measured the same features (genomic positions, days, proteins…)
-in two or more experimental groups, with several replicates per group.
-You want to know, feature by feature or as a whole, <strong>how
-different the groups are</strong>, with an honest account of the
-uncertainty that few replicates leave.</p>
+<p>You measured the same quantity (a protein, a gene, a methylation
+level…) at several positions (genomic positions, days, doses…) in two or
+more experimental groups, with several replicates per group. You want to
+know, position by position or as a whole, <strong>how different the
+groups are</strong>, with an honest account of the uncertainty that few
+replicates leave. Often you have many such quantities, called
+<strong>Features</strong>: each is analysed on its own.</p>
 </div>
 <div class="section level2">
 <h2 id="data-one-row-per-observation">Data: one row per observation<a class="anchor" aria-label="anchor" href="#data-one-row-per-observation"></a>
 </h2>
-<p>Every analysis starts from a long table with five columns:
-<code>ID</code> (the feature), <code>Group</code>, <code>Sample</code>
-(the replicate), <code>Input</code> (a numeric position for the feature)
-and <code>Output</code> (the measurement). <code>Input</code> is what
-gives the features a geometry: two features with close
-<code>Input</code> values are expected to behave alike. See <a href="01_basic_pipeline.html">Basic pipeline</a> and <a href="03_real_data.html">Real data</a>.</p>
+<p>Every analysis starts from a long table with three required columns:
+<code>Group</code>, <code>Sample</code> (the replicate) and
+<code>Output</code> (the measurement). Three more are optional:</p>
+<ul>
+<li>
+<code>Input</code> (or several <code>Input_&lt;name&gt;</code>
+columns): the numeric <strong>position</strong> of the measurement. It
+is what gives the positions a geometry: two positions with close
+<code>Input</code> values are expected to behave alike. Without it, each
+group is a single position (univariate mode).</li>
+<li>
+<code>Feature</code>: what is analysed (a protein, a gene). Each
+Feature is analysed independently, and the results are indexed by
+Feature.</li>
+<li>
+<code>Block</code>: an independent chunk of positions, to scale
+up.</li>
+</ul>
+<p>Column names are not case-sensitive. There is no identifier to build:
+a position is simply a combination of <code>Input</code> values. See <a href="basic_pipeline.html">Basic pipeline</a> and <a href="real_data.html">Real data</a>.</p>
 </div>
 <div class="section level2">
-<h2 id="the-kernel-encoding-close-features-behave-alike">The kernel: encoding “close features behave alike”<a class="anchor" aria-label="anchor" href="#the-kernel-encoding-close-features-behave-alike"></a>
+<h2 id="the-kernel-encoding-close-positions-behave-alike">The kernel: encoding “close positions behave alike”<a class="anchor" aria-label="anchor" href="#the-kernel-encoding-close-positions-behave-alike"></a>
 </h2>
 <p>A <strong>kernel</strong> is a function <code>k(x, x')</code>
-returning how strongly two features at positions <code>x</code> and
-<code>x'</code> co-vary. A Squared Exponential kernel says the
-correlation decays smoothly with distance, at a rate set by its
-<em>length scale</em>; adding a <em>noise</em> term accounts for
-measurement noise, and a <em>variance</em> term sets the overall
-amplitude. These few numbers are the <strong>hyperparameters</strong>,
-and they are learned from the data by maximum likelihood
-(<code><a href="../reference/fit_kernel.html">fit_kernel()</a></code>), not chosen by hand. See <a href="08_kernel_choice.html">Kernel choice</a>.</p>
+returning how strongly two positions <code>x</code> and <code>x'</code>
+co-vary. A Squared Exponential kernel says the correlation decays
+smoothly with distance, at a rate set by its <em>length scale</em>;
+adding a <em>noise</em> term accounts for measurement noise, and a
+<em>variance</em> term sets the overall amplitude. These few numbers are
+the <strong>hyperparameters</strong>, and they are learned from the data
+by maximum likelihood (<code><a href="../reference/fit_kernel.html">fit_kernel()</a></code>), not chosen by hand.
+See <a href="kernel_choice.html">Kernel choice</a>.</p>
 </div>
 <div class="section level2">
 <h2 id="the-posterior-what-we-believe-about-each-group">The posterior: what we believe about each group<a class="anchor" aria-label="anchor" href="#the-posterior-what-we-believe-about-each-group"></a>
 </h2>
 <p>With the kernel fixed, each group gets a <strong>posterior
-distribution</strong> over its vector of feature values: a mean (the
-smoothed, replicate-averaged profile) and a covariance (how uncertain
-each feature is, and how uncertainties are tied together). Fewer
-replicates give a wider posterior; a shared kernel means groups are
-described by the same notion of closeness. <code><a href="../reference/posterior_mean.html">posterior_mean()</a></code>
-computes this in closed form. See <a href="04_pooled_vs_nonpooled.html">Pooled vs. non-pooled</a> and <a href="07_unequal_sample_size.html">Unequal sample sizes</a>.</p>
+distribution</strong> over its vector of values at the positions: a mean
+(the smoothed, replicate-averaged profile) and a covariance (how
+uncertain each position is, and how uncertainties are tied together).
+Fewer replicates give a wider posterior; a shared kernel means groups
+are described by the same notion of closeness.
+<code><a href="../reference/posterior_mean.html">posterior_mean()</a></code> computes this in closed form. See <a href="pooled_vs_nonpooled.html">Pooled vs. non-pooled</a> and <a href="unequal_sample_size.html">Unequal sample sizes</a>.</p>
 </div>
 <div class="section level2">
 <h2 id="comparing-groups-a-distance-between-posteriors">Comparing groups: a distance between posteriors<a class="anchor" aria-label="anchor" href="#comparing-groups-a-distance-between-posteriors"></a>
 </h2>
-<p>Comparing two groups means comparing two Gaussian posteriors. Two
-summaries cover most needs:</p>
+<p>Comparing two groups means comparing two Gaussian posteriors.
+<code><a href="../reference/group_diff.html">group_diff()</a></code> returns, for every pair of groups, a distance
+between them. Two summaries cover most needs:</p>
 <ul>
 <li>the <strong>overlapping coefficient (OVL)</strong>: the share of
 probability mass the two posteriors have in common, from 0 (disjoint) to
-1 (identical);</li>
+1 (identical). It is exact at one position;</li>
 <li>the <strong>Wasserstein distance</strong>, a distance in the units
-of the data, which we normalise per feature so that it does not grow
-with the number of features.</li>
+of the data, which we normalise by the number of positions so that it
+does not grow with it. It is the default.</li>
 </ul>
-<p>OVL is intuitive but saturates near 0 once many features are compared
-jointly; the normalised Wasserstein stays readable.
-<code><a href="../reference/group_diff.html">group_diff()</a></code> picks between them for you from the number of
-features. See <a href="06_metric_choice.html">Choosing a metric</a> and
-<a href="05_multi_group.html">More than two groups</a>.</p>
+<p>OVL is intuitive but saturates near 0 once many positions are
+compared jointly; the normalised Wasserstein stays readable. See <a href="interpret_scores.html">Interpreting scores</a> and <a href="multi_group.html">More than two groups</a>.</p>
 </div>
 <div class="section level2">
-<h2 id="scale-when-there-are-many-features">Scale: when there are many features<a class="anchor" aria-label="anchor" href="#scale-when-there-are-many-features"></a>
+<h2 id="several-features-results-indexed-by-feature">Several Features: results indexed by Feature<a class="anchor" aria-label="anchor" href="#several-features-results-indexed-by-feature"></a>
+</h2>
+<p>With a <code>Feature</code> column, <code><a href="../reference/fit_kernel.html">fit_kernel()</a></code>,
+<code><a href="../reference/posterior_mean.html">posterior_mean()</a></code> and the comparisons return one result per
+Feature, with a <code>$log</code> that records the Features that failed
+or were skipped (the others are not affected).</p>
+</div>
+<div class="section level2">
+<h2 id="scale-when-there-are-many-positions">Scale: when there are many positions<a class="anchor" aria-label="anchor" href="#scale-when-there-are-many-positions"></a>
 </h2>
 <p>The posterior involves a covariance matrix as large as the number of
-features, and inverting it becomes costly.
-<strong>Block-diagonal</strong> fitting splits the features into
-independent blocks, trading a little cross-block correlation for a much
-smaller problem per block. See <a href="10_block_diagonal.html">Block-diagonal partition</a> and <a href="11_performance.html">Performance at a glance</a>.</p>
+positions, and inverting it becomes costly. A <strong>Block</strong>
+column splits the positions into independent blocks, trading a little
+cross-block correlation for a much smaller problem per block. See <a href="covariance_structures.html">Several covariance structures</a>.</p>
 </div>
 <div class="section level2">
 <h2 id="assumptions-to-keep-in-mind">Assumptions to keep in mind<a class="anchor" aria-label="anchor" href="#assumptions-to-keep-in-mind"></a>
 </h2>
 <ul>
-<li>Within a group, each feature sits at one <code>Input</code> position
-(or one position per dimension), and every group being compared shares
-the same set of features.</li>
-<li>Replicates of a feature within a group are exchangeable: the model
-has no built-in notion of pairing or batch.</li>
+<li>Within a group, every replicate is measured at every position of the
+group (incomplete replicates are an error, or are dropped on request),
+and every group being compared shares the same positions.</li>
+<li>Replicates within a group are exchangeable: the model has no
+built-in notion of pairing or batch.</li>
 <li>Posteriors are Gaussian: the model targets continuous, roughly
 symmetric measurements (transform counts or proportions first when
 needed).</li>
@@ -197,21 +217,25 @@ needed).</li>
 </tr></thead>
 <tbody>
 <tr class="odd">
-<td><code>ID</code></td>
-<td>Identifier of a feature (position, protein, day…)</td>
+<td>Feature</td>
+<td>What is analysed (a protein, a gene); each Feature is analysed on
+its own</td>
 </tr>
 <tr class="even">
-<td><code>Input</code></td>
-<td>Numeric location of a feature; drives the kernel</td>
+<td>Position</td>
+<td>One combination of <code>Input</code> values (or the single constant
+position without input)</td>
 </tr>
 <tr class="odd">
-<td><code>Input_ID</code></td>
-<td>Index of the dimension when <code>Input</code> has several</td>
+<td>
+<code>Input</code>, <code>Input_&lt;name&gt;</code>
+</td>
+<td>Numeric location of a position; drives the kernel</td>
 </tr>
 <tr class="even">
 <td>Kernel</td>
-<td>Function giving the covariance of two features from their
-positions</td>
+<td>Function giving the covariance of two positions from their
+locations</td>
 </tr>
 <tr class="odd">
 <td>Hyperparameters</td>
@@ -220,7 +244,8 @@ data</td>
 </tr>
 <tr class="even">
 <td>Posterior</td>
-<td>Distribution of a group’s feature vector given the data</td>
+<td>Distribution of a group’s vector of values at the positions given
+the data</td>
 </tr>
 <tr class="odd">
 <td><code>pooled</code></td>
@@ -240,7 +265,7 @@ one per group</td>
 </tr>
 <tr class="even">
 <td>Block</td>
-<td>Subset of features fitted independently of the others</td>
+<td>Subset of positions fitted independently of the others</td>
 </tr>
 </tbody>
 </table>
@@ -248,7 +273,7 @@ one per group</td>
 <div class="section level2">
 <h2 id="where-next">Where next<a class="anchor" aria-label="anchor" href="#where-next"></a>
 </h2>
-<p>New to the package? Start with <a href="01_basic_pipeline.html">Basic
+<p>New to the package? Start with <a href="basic_pipeline.html">Basic
 pipeline</a>. Something failing? See <a href="troubleshooting.html">Troubleshooting</a>.</p>
 </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

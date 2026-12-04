@@ -2,15 +2,14 @@
 
 Pretty-prints the result of
 [`posterior_mean`](https://terenceviellard.github.io/BayesOmics/reference/posterior_mean.md):
-for each group, the posterior mean vector (`muk`) and the reconstructed
-(ID-aligned) posterior covariance matrix, obtained via the internal
-`get_sigmak()` helper.
+for each group, the posterior mean and the posterior covariance, both
+truncated to the first `max_positions` positions.
 
 ## Usage
 
 ``` r
 # S3 method for class 'bayesomics_posterior'
-print(x, digits = 3, ...)
+print(x, digits = 3, max_positions = 10, ...)
 ```
 
 ## Arguments
@@ -22,8 +21,11 @@ print(x, digits = 3, ...)
 
 - digits:
 
-  Number of significant digits used when rounding the displayed mean
-  vector and covariance matrix. Defaults to `3`.
+  Number of significant digits used when rounding. Defaults to `3`.
+
+- max_positions:
+
+  Number of positions shown (mean and covariance). Defaults to `10`.
 
 - ...:
 

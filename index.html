@@ -38,7 +38,7 @@
 
     <div id="navbar" class="collapse navbar-collapse ms-3">
       <ul class="navbar-nav me-auto">
-<li class="nav-item"><a class="nav-link" href="articles/01_basic_pipeline.html">Get started</a></li>
+<li class="nav-item"><a class="nav-link" href="articles/basic_pipeline.html">Get started</a></li>
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-articles">
@@ -47,21 +47,20 @@
     <li><a class="dropdown-item" href="articles/concepts.html">Concepts: the model in one page</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Beginner</h6></li>
-    <li><a class="dropdown-item" href="articles/01_basic_pipeline.html">01 · Basic pipeline: comparing two groups with a spatial kernel</a></li>
-    <li><a class="dropdown-item" href="articles/02_univariate.html">02 · Univariate mode: comparing two groups with no feature axis</a></li>
-    <li><a class="dropdown-item" href="articles/03_real_data.html">03 · Working from real data instead of a simulation</a></li>
+    <li><a class="dropdown-item" href="articles/basic_pipeline.html">01 · Basic pipeline: comparing two groups with a spatial kernel</a></li>
+    <li><a class="dropdown-item" href="articles/univariate.html">02 · Univariate mode: comparing two groups with no input</a></li>
+    <li><a class="dropdown-item" href="articles/real_data.html">03 · Working from real data instead of a simulation</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Intermediate</h6></li>
-    <li><a class="dropdown-item" href="articles/04_pooled_vs_nonpooled.html">04 · Pooled vs. non-pooled: one kernel for every group, or one per group</a></li>
-    <li><a class="dropdown-item" href="articles/05_multi_group.html">05 · Comparing more than two groups</a></li>
-    <li><a class="dropdown-item" href="articles/06_metric_choice.html">06 · Choosing a metric: OVL vs. Wasserstein</a></li>
-    <li><a class="dropdown-item" href="articles/07_unequal_sample_size.html">07 · Comparing groups with different sample sizes</a></li>
+    <li><a class="dropdown-item" href="articles/pooled_vs_nonpooled.html">04 · Pooled vs. non-pooled: one kernel for every group, or one per group</a></li>
+    <li><a class="dropdown-item" href="articles/multi_group.html">05 · Comparing more than two groups</a></li>
+    <li><a class="dropdown-item" href="articles/interpret_scores.html">06 · Interpreting Wasserstein scores across Features</a></li>
+    <li><a class="dropdown-item" href="articles/unequal_sample_size.html">07 · Comparing groups with different sample sizes</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Advanced</h6></li>
-    <li><a class="dropdown-item" href="articles/08_kernel_choice.html">08 · Using a kernel other than Squared Exponential</a></li>
-    <li><a class="dropdown-item" href="articles/09_multi_dim_input.html">09 · Input with more than one dimension</a></li>
-    <li><a class="dropdown-item" href="articles/10_block_diagonal.html">10 · Scaling up with a block-diagonal partition</a></li>
-    <li><a class="dropdown-item" href="articles/11_performance.html">11 · Performance at a glance</a></li>
+    <li><a class="dropdown-item" href="articles/kernel_choice.html">08 · Using a kernel other than Squared Exponential</a></li>
+    <li><a class="dropdown-item" href="articles/multi_dim_input.html">09 · Input with more than one dimension</a></li>
+    <li><a class="dropdown-item" href="articles/covariance_structures.html">10 · Several covariance structures in one analysis</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Gallery</h6></li>
     <li><a class="dropdown-item" href="articles/gallery.html">Gallery</a></li>
@@ -89,12 +88,12 @@
 </div>
 <!-- badges: start -->
 
-<p>BayesOmics is an R package for Bayesian differential analysis of omics data. It places a kernel over the feature dimension (genomic position, mass-to-charge ratio, retention time, …) to capture correlation structure, fits that kernel by maximum likelihood, and computes a posterior profile per group. Groups are then compared as complete multivariate profiles via an overlapping coefficient (OVL), giving a single, interpretable differential-analysis statistic per region.</p>
-<p>The analysis runs in four steps: simulate or load the data, fit the kernel hyperparameters, compute one posterior per group, then compare the groups with a distance between posteriors (OVL or normalised Wasserstein).</p>
+<p>BayesOmics is an R package for Bayesian differential analysis of omics data. It places a kernel over the feature dimension (genomic position, mass-to-charge ratio, retention time, …) to capture correlation structure, fits that kernel by maximum likelihood, and computes a posterior profile per group. Groups are then compared as complete multivariate profiles via a distance between their posteriors (normalised Wasserstein by default), giving a single, interpretable differential-analysis statistic per region (an exact overlapping coefficient, OVL, is available for a single position).</p>
+<p>The analysis runs in four steps: simulate or load the data, fit the kernel hyperparameters, compute one posterior per group, then compare the groups with a distance between posteriors (normalised Wasserstein by default).</p>
 <div class="section level2">
 <h2 id="when-to-use-bayesomics">When to use BayesOmics<a class="anchor" aria-label="anchor" href="#when-to-use-bayesomics"></a>
 </h2>
-<p>BayesOmics is designed for datasets where features are not independent but share a meaningful ordering or distance along some axis — genomic position, retention time, dose level, time point, m/z ratio, or any other continuous covariate. Classical per-feature tests (t-test, limma) ignore that structure and multiply the number of comparisons. BayesOmics instead models the whole region jointly: it fits a kernel over the feature axis to capture the correlation pattern, then derives one posterior profile per group and compares groups as complete multivariate objects via a single overlapping coefficient (OVL).</p>
+<p>BayesOmics is designed for datasets where features are not independent but share a meaningful ordering or distance along some axis — genomic position, retention time, dose level, time point, m/z ratio, or any other continuous covariate. Classical per-feature tests (t-test, limma) ignore that structure and multiply the number of comparisons. BayesOmics instead models the whole region jointly: it fits a kernel over the feature axis to capture the correlation pattern, then derives one posterior profile per group and compares groups as complete multivariate objects via a single distance between posteriors (normalised Wasserstein by default).</p>
 <p>Typical use cases:</p>
 <ul>
 <li>
@@ -105,12 +104,34 @@
 </ul>
 </div>
 <div class="section level2">
+<h2 id="input-format">Input format<a class="anchor" aria-label="anchor" href="#input-format"></a>
+</h2>
+<p>One row per measurement, with these columns (names are not case-sensitive):</p>
+<ul>
+<li>
+<code>Group</code>: the condition being compared (required);</li>
+<li>
+<code>Sample</code>: the replicate within a group (required);</li>
+<li>
+<code>Output</code>: the measured value (required);</li>
+<li>
+<code>Input</code> (or <code>Input_&lt;name&gt;</code> for several inputs, e.g. <code>Input_day</code>, <code>Input_pos</code>): the position of the measurement along the axis the kernel acts on. Omit it for a univariate analysis;</li>
+<li>
+<code>Feature</code> (optional): the analysed unit, e.g. a protein. Each <code>Feature</code> is an independent analysis: <code><a href="reference/fit_kernel.html">fit_kernel()</a></code>, <code><a href="reference/posterior_mean.html">posterior_mean()</a></code> and the comparisons loop over the Features and return one result per Feature, with a <code>$log</code> of the Features that failed or were skipped;</li>
+<li>
+<code>Block</code> (optional): a label splitting the positions of a Feature into independent chunks. Each block gets its own kernel, and the blocks are combined into one posterior (positions in different blocks are treated as independent).</li>
+</ul>
+<p>BayesOmics identifies positions internally (<code>.id</code>, built from the exact <code>Input</code> values), so there is no <code>ID</code> column to supply.</p>
+</div>
+<div class="section level2">
 <h2 id="key-assumptions">Key assumptions<a class="anchor" aria-label="anchor" href="#key-assumptions"></a>
 </h2>
 <ul>
-<li>Groups measured at the <strong>same set of Input values</strong> (same feature positions) share one kernel matrix, which allows the exact closed-form OVL; otherwise the OVL is estimated by Monte Carlo automatically.</li>
-<li>Within a group, every feature (<code>ID</code>) must have the <strong>same number of replicates</strong> (<code>Sample</code>).</li>
-<li>Groups being compared must cover the <strong>same set of IDs</strong>.Groups may have different numbers of replicates.</li>
+<li>Each <strong>Feature</strong> is analysed on its own: a Feature that fails (e.g. a constant output) is recorded in the log and does not stop the others.</li>
+<li>Positions in different <strong>Blocks</strong> are independent: choose blocks so that correlation between them is negligible.</li>
+<li>Within a group, every position must have the <strong>same number of replicates</strong> (<code>Sample</code>); use <code>incomplete = "drop"</code> to discard incomplete replicates instead of stopping.</li>
+<li>Groups being compared must cover the <strong>same set of positions</strong>. Groups may have different numbers of replicates.</li>
+<li>The noise is part of the kernel (e.g. <code>+ keRnel::white_noise_kernel()</code>).</li>
 </ul>
 <p>See <a href="https://terenceviellard.github.io/BayesOmics/articles/troubleshooting.html">Troubleshooting</a> for the exact error raised when these conditions are not met.</p>
 </div>
@@ -119,19 +140,19 @@
 </h2>
 <div class="row row-cols-2 row-cols-md-4 g-3 my-2">
 <div class="col d-flex">
-<p><a class="card w-100 p-3 text-decoration-none bo-card" href="https://terenceviellard.github.io/BayesOmics/articles/03_real_data.html"><img src="reference/figures/home-load.png" alt="Simulate or load"><strong>1 - Simulate or load</strong><br><small>Build the long-format table from a simulation or your data.</small></a></p>
+<p><a class="card w-100 p-3 text-decoration-none bo-card" href="https://terenceviellard.github.io/BayesOmics/articles/real_data.html"><img src="reference/figures/home-load.png" alt="Simulate or load"><strong>1 - Simulate or load</strong><br><small>Build the long-format table from a simulation or your data.</small></a></p>
 </div>
 <div class="col d-flex">
-<p><a class="card w-100 p-3 text-decoration-none bo-card" href="https://terenceviellard.github.io/BayesOmics/articles/08_kernel_choice.html"><img src="reference/figures/home-kernel.png" alt="Fit the kernel"><strong>2 - Fit the kernel</strong><br><small>Choose a kernel and learn its hyperparameters from the data.</small></a></p>
+<p><a class="card w-100 p-3 text-decoration-none bo-card" href="https://terenceviellard.github.io/BayesOmics/articles/kernel_choice.html"><img src="reference/figures/home-kernel.png" alt="Fit the kernel"><strong>2 - Fit the kernel</strong><br><small>Choose a kernel and learn its hyperparameters from the data.</small></a></p>
 </div>
 <div class="col d-flex">
-<p><a class="card w-100 p-3 text-decoration-none bo-card" href="https://terenceviellard.github.io/BayesOmics/articles/05_multi_group.html"><img src="reference/figures/home-compare.png" alt="Compare groups"><strong>3 - Compare groups</strong><br><small>Posteriors and distances between them, for two groups or many.</small></a></p>
+<p><a class="card w-100 p-3 text-decoration-none bo-card" href="https://terenceviellard.github.io/BayesOmics/articles/multi_group.html"><img src="reference/figures/home-compare.png" alt="Compare groups"><strong>3 - Compare groups</strong><br><small>Posteriors and distances between them, for two groups or many.</small></a></p>
 </div>
 <div class="col d-flex">
 <p><a class="card w-100 p-3 text-decoration-none bo-card" href="https://terenceviellard.github.io/BayesOmics/articles/gallery.html"><img src="reference/figures/home-visualize.png" alt="Visualize"><strong>4 - Visualize</strong><br><small>The key figures at a glance, each linking to its article.</small></a></p>
 </div>
 </div>
-<p>New to the model? Read <a href="https://terenceviellard.github.io/BayesOmics/articles/concepts.html">Concepts</a> first, then the <a href="https://terenceviellard.github.io/BayesOmics/articles/01_basic_pipeline.html">Basic pipeline</a>. The full function list is in the <a href="https://terenceviellard.github.io/BayesOmics/reference/index.html">Reference</a>.</p>
+<p>New to the model? Read <a href="https://terenceviellard.github.io/BayesOmics/articles/concepts.html">Concepts</a> first, then the <a href="https://terenceviellard.github.io/BayesOmics/articles/basic_pipeline.html">Basic pipeline</a>. The full function list is in the <a href="https://terenceviellard.github.io/BayesOmics/reference/index.html">Reference</a>.</p>
 </div>
 <div class="section level2">
 <h2 id="installation">Installation<a class="anchor" aria-label="anchor" href="#installation"></a>
@@ -160,16 +181,24 @@
 </tr></thead>
 <tbody>
 <tr>
-<td><a href="https://terenceviellard.github.io/BayesOmics/articles/01_basic_pipeline.html">01 Basic pipeline</a></td>
+<td><a href="https://terenceviellard.github.io/BayesOmics/articles/basic_pipeline.html">01 Basic pipeline</a></td>
 <td>The complete two-group walkthrough - kernel choice, hyperparameter fitting, posterior computation, <code><a href="reference/group_diff.html">group_diff()</a></code>.</td>
 </tr>
 <tr>
-<td><a href="https://terenceviellard.github.io/BayesOmics/articles/05_multi_group.html">05 More than two groups</a></td>
+<td><a href="https://terenceviellard.github.io/BayesOmics/articles/multi_group.html">05 More than two groups</a></td>
 <td>Reading a <code><a href="reference/group_diff.html">group_diff()</a></code> matrix and <code><a href="reference/plot_multi_diff.html">plot_multi_diff()</a></code> output for more than two groups (e.g. a dose-response design).</td>
 </tr>
 <tr>
-<td><a href="https://terenceviellard.github.io/BayesOmics/articles/07_unequal_sample_size.html">07 Unequal sample sizes</a></td>
-<td>How unbalanced designs affect posterior width and the OVL, and why the comparison remains valid with unequal sample sizes.</td>
+<td><a href="https://terenceviellard.github.io/BayesOmics/articles/interpret_scores.html">06 Interpreting scores</a></td>
+<td>Ranking many Features by their Wasserstein score, reading the distribution of scores and choosing a threshold.</td>
+</tr>
+<tr>
+<td><a href="https://terenceviellard.github.io/BayesOmics/articles/unequal_sample_size.html">07 Unequal sample sizes</a></td>
+<td>How unbalanced designs affect posterior width and the distance, and why the comparison remains valid with unequal sample sizes.</td>
+</tr>
+<tr>
+<td><a href="https://terenceviellard.github.io/BayesOmics/articles/covariance_structures.html">10 Several covariance structures</a></td>
+<td>One kernel per <code>Block</code> of positions, to mix smooth and rough regions in one analysis.</td>
 </tr>
 <tr>
 <td><a href="https://terenceviellard.github.io/BayesOmics/articles/troubleshooting.html">Troubleshooting</a></td>
