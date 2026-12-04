@@ -118,4 +118,4 @@ this pattern regardless of its length scale.
 
 ## Related
 
-[Basic pipeline](01_basic_pipeline.html) -- [Input with more than one dimension](09_multi_dim_input.html).
+[Basic pipeline](basic_pipeline.html) -- [Input with more than one dimension](multi_dim_input.html).

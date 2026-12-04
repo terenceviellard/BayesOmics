@@ -21,7 +21,7 @@ navbar:
   components:
     intro:
       text: Get started
-      href: articles/01_basic_pipeline.html
+      href: articles/basic_pipeline.html
     github:
       icon: fab fa-github
       href: https://github.com/terenceviellard/BayesOmics
@@ -42,6 +42,7 @@ reference:
     contents:
       - posterior_mean
       - sample_posterior
+      - get_sigmak
       - print.bayesomics_posterior
       - print.bayesomics_posterior_set
 
@@ -95,24 +96,24 @@ articles:
     navbar: Beginner
     desc: Your first comparison, from simulated data to your own dataset.
     contents:
-      - 01_basic_pipeline
-      - 02_univariate
-      - 03_real_data
+      - basic_pipeline
+      - univariate
+      - real_data
   - title: Intermediate
     navbar: Intermediate
     desc: Modelling choices and reading results with several groups.
     contents:
-      - 04_pooled_vs_nonpooled
-      - 05_multi_group
-      - 06_interpret_scores
-      - 07_unequal_sample_size
+      - pooled_vs_nonpooled
+      - multi_group
+      - interpret_scores
+      - unequal_sample_size
   - title: Advanced
     navbar: Advanced
     desc: Other kernels, multi-dimensional inputs and scaling up.
     contents:
-      - 08_kernel_choice
-      - 09_multi_dim_input
-      - 10_block_diagonal
+      - kernel_choice
+      - multi_dim_input
+      - covariance_structures
   - title: Gallery
     navbar: Gallery
     desc: The key figures at a glance, each linking to its article.

@@ -62,11 +62,7 @@ prepare_plot_draws <- function(draws, feature = NULL) {
   if (!is.data.frame(draws)) {
     stop("'draws' must be the data frame returned by sample_posterior().", call. = FALSE)
   }
-  needed <- c("Group", "Iter", "Draw")
-  if (!all(needed %in% names(draws))) {
-    stop("The following columns are missing: ", paste(setdiff(needed, names(draws)), collapse = ", "),
-         " (a table of draws comes from sample_posterior()).", call. = FALSE)
-  }
+  check_draws_columns(draws)
   fcol <- names(draws)[tolower(names(draws)) == "feature"]
   if (length(fcol)) {
     vals <- unique(as.character(draws[[fcol[1]]]))
@@ -770,9 +766,11 @@ build_multi_diff_heatmap <- function(multi_diff, list_groups, digits = 2) {
   scores <- do.call(rbind, lapply(pairs, function(p) {
     db <- proba_diff[proba_diff$Group1 == p[1] & proba_diff$Group2 == p[2] |
                        proba_diff$Group1 == p[2] & proba_diff$Group2 == p[1], ]
-    mid          <- max(db$Nb_position) / 2
-    cumul_at_mid <- max(db$Cumul_proba[db$Nb_position <= mid])
-    data.frame(Group1 = p[1], Group2 = p[2], Balance = 1 - 2 * abs(cumul_at_mid - 0.5))
+    mid   <- max(db$Nb_position) / 2
+    # mass strictly below the midline, plus half of the mass ON it (an even number of positions
+    # has a count equal to mid: it belongs to neither side), so two identical groups score 1
+    below <- sum(db$Proba[db$Nb_position < mid]) + 0.5 * sum(db$Proba[db$Nb_position == mid])
+    data.frame(Group1 = p[1], Group2 = p[2], Balance = 1 - 2 * abs(below - 0.5))
   }))
 
   long <- rbind(

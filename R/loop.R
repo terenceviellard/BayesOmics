@@ -60,8 +60,15 @@ count_cells <- function(data) {
 #'   failure of each cell to be recorded in the log. `mu_0` given per position only makes
 #'   sense for one analysis: with several cells it must be `NULL` (the mean of each cell) or
 #'   a single number.
-check_loop_args <- function(kern, lambda_0, mu_0, n_cells) {
+check_loop_args <- function(kern, lambda_0, mu_0, n_cells, fitting = FALSE) {
   check_lambda_0(lambda_0)
+  if (fitting) {
+    if (!is.null(kern) && !inherits(kern, "kernel")) {
+      stop("'kern' must be NULL (closed-form noise kernel) or a single kernel object from the keRnel ",
+           "package: a per-group list or an already fitted kernel cannot be fitted again.", call. = FALSE)
+    }
+    kern <- NULL   # the remaining checks are for posterior_mean(), which accepts fitted kernels
+  }
   if (!is.null(mu_0) && (!is.numeric(mu_0) || anyNA(mu_0) || !length(mu_0))) {
     stop("'mu_0' must be NULL, a single number, or one number per position.", call. = FALSE)
   }
@@ -90,11 +97,11 @@ empty_log <- function() {
 #'   warnings are recorded and what `note(type, message, block)` is given too; an error gives
 #'   a `NULL` result. Returns `list(result, log)`.
 run_logged <- function(feature, fn) {
-  rows <- list()
+  types <- character(0); messages <- character(0); blocks <- character(0)
   note <- function(type, message, block = NA_character_) {
-    rows[[length(rows) + 1]] <<- data.frame(
-      Feature = if (is.null(feature)) NA_character_ else feature, Block = block, type = type,
-      message = message, stringsAsFactors = FALSE)
+    types[length(types) + 1L] <<- type
+    messages[length(messages) + 1L] <<- message
+    blocks[length(blocks) + 1L] <<- block
   }
   result <- withCallingHandlers(
     tryCatch(fn(note), error = function(e) {
@@ -106,7 +113,22 @@ run_logged <- function(feature, fn) {
       invokeRestart("muffleWarning")
     }
   )
-  list(result = result, log = if (length(rows)) do.call(rbind, rows) else empty_log())
+  list(result = result, log = build_log(feature, types, messages, blocks))
+}
+
+#' @noRd
+#' @details Builds the log of one Feature in one go. A message that repeats (for instance the
+#'   jitter warning, raised at many steps of the optimiser) is kept once, with the number of
+#'   times it occurred; two messages are the same when they differ only by their numbers.
+build_log <- function(feature, types, messages, blocks) {
+  if (!length(types)) return(empty_log())
+  key   <- paste(types, blocks, gsub("[0-9.eE+-]+", "#", messages), sep = "\r")
+  first <- !duplicated(key)
+  count <- as.integer(table(factor(key, levels = unique(key))))
+  msg   <- messages[first]
+  msg[count > 1] <- paste0(msg[count > 1], " [", count[count > 1], " times]")
+  data.frame(Feature = if (is.null(feature)) NA_character_ else feature, Block = blocks[first],
+             type = types[first], message = msg, stringsAsFactors = FALSE)
 }
 
 #' @noRd
@@ -402,7 +424,7 @@ fit_cell <- function(cell, feature, note, kern, mu_0, lambda_0, reml, pooled, pe
 #' @noRd
 fit_by_feature <- function(cells, n_cells, kern, mu_0, lambda_0, reml, pooled, pen_diag, verbose,
                            max_iter, factr, pgtol, track_trace, df_warn, incomplete) {
-  check_loop_args(kern, lambda_0, mu_0, n_cells)
+  check_loop_args(kern, lambda_0, mu_0, n_cells, fitting = TRUE)
   out <- run_cells(cells, function(cell, feature, note) {
     fit_cell(cell, feature, note, kern, mu_0, lambda_0, reml, pooled, pen_diag, verbose, max_iter,
              factr, pgtol, track_trace, df_warn, incomplete)
@@ -418,7 +440,7 @@ fit_by_feature <- function(cells, n_cells, kern, mu_0, lambda_0, reml, pooled, p
 #' @details Data with a Block column but no Feature column: one kernel per Block.
 fit_blocks <- function(data, kern, mu_0, lambda_0, reml, pooled, pen_diag, verbose, max_iter, factr,
                        pgtol, track_trace, df_warn, incomplete) {
-  check_loop_args(kern, lambda_0, mu_0, count_cells(data))
+  check_loop_args(kern, lambda_0, mu_0, count_cells(data), fitting = TRUE)
   out <- run_logged(NULL, function(note) {
     fit_cell(data, NULL, note, kern, mu_0, lambda_0, reml, pooled, pen_diag, verbose, max_iter,
              factr, pgtol, track_trace, df_warn, incomplete)

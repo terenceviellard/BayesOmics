@@ -191,4 +191,4 @@ That trade-off is yours to set from the cost of a false lead.
 
 ## Related
 
-[Basic pipeline](01_basic_pipeline.html) -- [Pooled vs. non-pooled fitting](04_pooled_vs_nonpooled.html) -- [More than two groups](05_multi_group.html).
+[Basic pipeline](basic_pipeline.html) -- [Pooled vs. non-pooled fitting](pooled_vs_nonpooled.html) -- [More than two groups](multi_group.html).

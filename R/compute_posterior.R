@@ -1,15 +1,25 @@
-#' @noRd
+#' Posterior covariance of one group
 #'
-#' @details Posterior covariance of one group: the kernel matrix of the group's
-#'   positions (shared by reference between groups with the same positions, see
-#'   `posterior_mean_core()`) divided by `group_entry$scale` (`N + lambda_0`).
-#'   Rows and columns are named by the positions' internal identifiers `.id`,
-#'   in the order of `names(group_entry$muk)`.
+#' Builds the dense posterior covariance matrix of one group from a posterior returned by
+#' [posterior_mean()]: the kernel matrix of the group's positions (shared by reference
+#' between groups with the same positions) divided by the group's `scale` (`N + lambda_0`).
 #'
-#'   For a posterior concatenated from Blocks (`group_entry$blocks` is then the Block of
-#'   each position) the blocks are independent: the covariance is block-diagonal, each block
-#'   being its own kernel matrix divided by its own scale (the number of replicates may
-#'   differ between Blocks), and zero between blocks. Only the matrix asked for is built.
+#' For a posterior concatenated from Blocks the blocks are independent: the covariance is
+#' block-diagonal, each block being its own kernel matrix divided by its own scale (the
+#' number of replicates may differ between Blocks), and zero between blocks. Only the
+#' matrix asked for is built.
+#'
+#' @param group_entry One group of a posterior: `posterior$groups[[group]]`, where
+#'   `posterior` is one posterior (for data with a `Feature` column, `set[["<Feature>"]]`).
+#' @param kernels The kernel matrices of that posterior: `posterior$kernels`.
+#' @return A square matrix, named by the positions' internal identifiers (in the order of
+#'   `names(group_entry$muk)`; `posterior$positions` gives their labels).
+#' @export
+#' @examples
+#' data <- simu_db(nb_position = 5, nb_group = 2, nb_sample = 6)
+#' kern <- keRnel::variance_kernel(variance = 1) * keRnel::se_kernel(length_scale = 10)
+#' posterior <- posterior_mean(data, kern)[["Feature_1"]]
+#' get_sigmak(posterior$groups[[1]], posterior$kernels)
 get_sigmak <- function(group_entry, kernels) {
   ids <- names(group_entry$muk)
   if (is.null(group_entry$blocks)) {
@@ -168,7 +178,7 @@ posterior_mean_core <- function(prep, kern = NULL, mu_0 = NULL, lambda_0 = 1, po
 #'   \code{kernel_key}; \code{scale}, the divisor \eqn{N + \lambda_0} applied to the kernel
 #'   matrix to get the posterior covariance; \code{n_obs}), \code{positions} (table of the
 #'   positions with a readable \code{label}), \code{prior} (\code{mu_0}, \code{lambda_0}) and
-#'   \code{kernel}. The internal \code{get_sigmak()} rebuilds the covariance of a group.
+#'   \code{kernel}. \code{\link{get_sigmak}()} rebuilds the covariance of a group.
 #' @export
 #'
 #' @examples
@@ -270,4 +280,3 @@ print.bayesomics_posterior <- function(x, digits = 3, max_positions = 10, ...) {
   if (!is.null(x$log)) cat("\n", log_line(x$log, "post"), sep = "")
   invisible(x)
 }
-

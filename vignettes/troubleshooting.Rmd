@@ -109,7 +109,7 @@ posterior_mean(data_incomplete, se_kernel(length_scale = 1) + white_noise_kernel
                incomplete = "drop")
 ```
 
-See [07 Unequal sample sizes](07_unequal_sample_size.html) for designs with different replicate counts
+See [07 Unequal sample sizes](unequal_sample_size.html) for designs with different replicate counts
 *across* groups (which is supported), as opposed to across positions *within* the same
 group (which is not).
 
@@ -152,13 +152,13 @@ near-duplicate `Input` values in your data.
 
 | Vignette | What you will find |
 |---|---|
-| [01 Basic pipeline](01_basic_pipeline.html) | The complete two-group walkthrough -- kernel choice, hyperparameter fitting, posterior computation, `group_diff()`. Start here for the full model pipeline. |
-| [02 Univariate mode](02_univariate.html) | Comparing two groups with no input at all (a single scalar per replicate). |
-| [04 Pooled vs. non-pooled](04_pooled_vs_nonpooled.html) | Fitting one shared kernel vs. one independent kernel per group. |
-| [05 More than two groups](05_multi_group.html) | Reading a `group_diff()` matrix and `plot_multi_diff()` output for more than two groups. |
-| [06 Interpreting scores](06_interpret_scores.html) | Ranking many Features by their Wasserstein score, reading the distribution of scores and choosing a threshold. |
-| [08 Kernel choice](08_kernel_choice.html) | Choosing a kernel other than Squared Exponential. |
-| [07 Unequal sample sizes](07_unequal_sample_size.html) | How unbalanced designs (different replicate counts *per group*) affect posterior width and the final comparison, and why it remains valid even with strongly unequal counts. |
-| [09 Multi-dimensional input](09_multi_dim_input.html) | Several `Input_<name>` columns, and why the fit code needs no change. |
-| [10 Several covariance structures](10_block_diagonal.html) | One kernel per `Block` of positions, to mix smooth and rough regions in one analysis. |
-| [03 Real data](03_real_data.html) | Reshaping a real dataset (not a simulation) into the BayesOmics long format, including a ready-to-use AI-assistant prompt. |
+| [01 Basic pipeline](basic_pipeline.html) | The complete two-group walkthrough -- kernel choice, hyperparameter fitting, posterior computation, `group_diff()`. Start here for the full model pipeline. |
+| [02 Univariate mode](univariate.html) | Comparing two groups with no input at all (a single scalar per replicate). |
+| [04 Pooled vs. non-pooled](pooled_vs_nonpooled.html) | Fitting one shared kernel vs. one independent kernel per group. |
+| [05 More than two groups](multi_group.html) | Reading a `group_diff()` matrix and `plot_multi_diff()` output for more than two groups. |
+| [06 Interpreting scores](interpret_scores.html) | Ranking many Features by their Wasserstein score, reading the distribution of scores and choosing a threshold. |
+| [08 Kernel choice](kernel_choice.html) | Choosing a kernel other than Squared Exponential. |
+| [07 Unequal sample sizes](unequal_sample_size.html) | How unbalanced designs (different replicate counts *per group*) affect posterior width and the final comparison, and why it remains valid even with strongly unequal counts. |
+| [09 Multi-dimensional input](multi_dim_input.html) | Several `Input_<name>` columns, and why the fit code needs no change. |
+| [10 Several covariance structures](covariance_structures.html) | One kernel per `Block` of positions, to mix smooth and rough regions in one analysis. |
+| [03 Real data](real_data.html) | Reshaping a real dataset (not a simulation) into the BayesOmics long format, including a ready-to-use AI-assistant prompt. |
