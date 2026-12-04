@@ -1,0 +1,177 @@
+---
+title: "BayesOmics for temporal proteomics data"
+subtitle: "New BayesOmics API (0.1.0)"
+output:
+  html_document:
+    toc: true
+    toc_float: true
+    code_folding: show
+    df_print: paged
+---
+
+```{r setup, include = FALSE}
+knitr::opts_knit$set(root.dir = normalizePath(".."))   
+knitr::opts_chunk$set(message = FALSE, warning = FALSE, fig.width = 8, fig.height = 4.5, dpi = 110)
+```
+
+
+```{r packages}
+library(tidyverse)
+library(keRnel)
+devtools::load_all(".")
+set.seed(123)
+```
+
+# Data
+
+```{r data}
+qData <- readxl::read_xlsx("Proteo_Data/data/pr5c01206_si_002.xlsx", sheet = "Table S1")
+
+data_all <- qData |>
+  pivot_longer(cols = starts_with(c("Relapse", "Cured")),
+               names_to = "Sample_Name", values_to = "Output") |>
+  separate(col = Sample_Name, into = c("Outcome", "Patient_ID", "Timestamp"), sep = "\\.") |>
+  mutate(Input  = as.numeric(Timestamp),        # the week = the position
+         Sample = paste(Outcome, Patient_ID, sep = "_"),
+         Group  = if_else(str_detect(Outcome, "Cured"), "Cured", "Relapsed"), .keep = "unused") |>
+  rename(Feature = UniProt_Accession)        # one protein = one Feature
+
+data_clean <- data_all |>
+  filter(!is.na(Output)) |>
+  select(Feature, Group, Sample, Input, Output)
+```
+
+## Missing values
+
+```{r missing}
+per_pair <- data_clean |> count(Feature, Sample, Group, name = "k")
+# Complete patients per protein and group (what is really usable)
+complete_n <- per_pair |> filter(k == 7) |>
+  count(Feature, Group) |> pivot_wider(names_from = Group, values_from = n, values_fill = 0)
+complete_n <- distinct(data_all, Feature) |> left_join(complete_n, by = "Feature") |>
+  mutate(across(c(Cured, Relapsed), \(x) replace_na(x, 0)), n_min = pmin(Cured, Relapsed))
+
+ggplot(complete_n, aes(n_min)) +
+  geom_histogram(binwidth = 1, fill = "grey60", color = "white") +
+  labs(x = "Complete patients in the smaller of the two groups", y = "Number of proteins",
+       title = "How many usable patients per protein after removing missing data? ")
+```
+
+All proteins are analysed. Measurements per group and week:
+
+
+# Kernel, per protein
+
+```{r fit}
+kern <- variance_kernel(variance = 1) * se_kernel(length_scale = 12) +
+  white_noise_kernel(noise = 1)
+
+fit <- fit_kernel(data_clean, kern, incomplete = "drop")
+head(fit$table, 10)    # one row per protein: variance, length scale, noise
+```
+
+Log: proteins that failed or were flagged for the inference part of the kernels hps. 
+
+```{r fit-log}
+head(fit$log, 10)
+```
+
+# Posteriors
+
+```{r posterior}
+posterior <- posterior_mean(data_clean, fit, incomplete = "drop")
+
+head(posterior$log, 10) #log : posterior distribution 
+```
+
+
+
+# Cured / Relapsed comparison for all proteins
+
+```{r scores}
+scores_by_protein <- group_diff(posterior)    # one 2x2 matrix per protein (normalised Wasserstein)
+scores_by_protein
+
+head(scores_by_protein$log, 10) #log wasserstein distance
+
+scores <- tibble(
+  Feature = names(scores_by_protein),
+  Score   = map_dbl(names(scores_by_protein), \(f) unclass(scores_by_protein)[[f]]["Cured", "Relapsed"])
+) |>
+  filter(!is.na(Score)) |>           
+  left_join(select(complete_n, Feature, Cured, Relapsed), by = "Feature") |>
+  rename(n_Cured = Cured, n_Relapsed = Relapsed) |>
+  arrange(desc(Score)) |>
+  mutate(Rank = row_number())
+
+head(scores, 10)
+```
+
+`n_Cured` and `n_Relapsed` are the numbers of complete patients used.
+
+Distribution of the Wasserstein scores over all compared proteins:
+
+```{r score-hist, fig.height = 5}
+summary(scores$Score)
+q90 <- quantile(scores$Score, 0.90)
+ggplot(scores, aes(Score)) +
+  geom_histogram(bins = 40, fill = "grey70", color = "white") +
+  geom_vline(xintercept = q90, linetype = "dashed", color = "#E69F00") +
+  annotate("text", x = q90, y = Inf, label = sprintf(" 90th percentile = %.2f", q90),
+           hjust = 0, vjust = 1.5, color = "#E69F00") +
+  labs(x = "Wasserstein score (normalised)", y = "Number of proteins",
+       title = "Distribution of the Wasserstein scores",
+       subtitle = sprintf("%d proteins compared", nrow(scores)))
+```
+
+# One protein in detail
+
+```{r top}
+top <- scores$Feature[1]
+cat("Most different protein:", top, "\n")
+
+
+posterior[[top]]
+
+
+
+scores_by_protein[[top]]
+
+samples_top <- sample_posterior(posterior[[top]], n = 2000)
+head(samples_top)
+```
+
+Comparison at a given week:
+
+```{r overlap-week0}
+plot_posterior_overlap(samples_top, group1 = "Cured", group2 = "Relapsed",
+                       position = 0, feature = top)
+```
+
+```{r overlap-week52}
+plot_posterior_overlap(samples_top, group1 = "Cured", group2 = "Relapsed",
+                       position = 52, feature = top)
+```
+
+
+
+Joint difference over the 7 weeks (one result per protein drawn, the plot shows one):
+
+```{r multi-diff, fig.height = 6}
+multi_diff_top <- compute_multi_diff(samples_top)
+plot_multi_diff(multi_diff_top[[top]])
+```
+
+# Same for DPP4
+
+```{r dpp4-plots}
+posterior[["P27487"]]
+
+scores_by_protein[["P27487"]]
+samples_P27487 <- sample_posterior(posterior[["P27487"]], n = 2000)
+multi_diff_P27487 <- compute_multi_diff(samples_P27487)
+plot_multi_diff(multi_diff_P27487[["P27487"]])
+
+plot_posterior_overlap(samples_P27487, group1 = "Cured", group2 = "Relapsed",
+                       position = 0, feature = "P27487")
+```
