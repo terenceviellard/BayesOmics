@@ -107,9 +107,50 @@ white_noise_value <- function(k) {
 }
 
 #' @noRd
-#' @details The message of `check_replicates()`, as a string.
-replicates_message <- function(df, df_warn, label, pooled, reml) {
-  tryCatch(check_replicates(df, df_warn, label, pooled, reml), warning = conditionMessage)
+#' @details The closed-form kernel(s) of the Feature whose cells are `cells`, from the output
+#'   `var` of `univariate_variance()`, with the value of each one and the warnings about few
+#'   replicates. With `pooled = FALSE` the kernels are named by group, in the order `split()`
+#'   gives to the groups (`levels_group`).
+univariate_closed_form <- function(u, var, i, cells, pooled, df_warn, reml, template, levels_group) {
+  noise_kernel <- function(v) keRnel::set_free_params(template, log(v))
+  if (pooled) {
+    messages <- if (var$df[i] < df_warn) replicates_text(var$df[i], df_warn, "all groups", pooled, reml)
+    return(list(kernel = noise_kernel(var$v[i]), value = exp(log(var$v[i])), messages = messages))
+  }
+  groups <- u$cell_group[cells]
+  sorted <- cells[order(match(groups, levels_group))]
+  kernel <- lapply(var$v[sorted], noise_kernel)
+  names(kernel) <- u$cell_group[sorted]
+  few <- sorted[var$df[sorted] < df_warn]
+  messages <- if (length(few)) {
+    replicates_text(var$df[few], df_warn, paste0("group '", u$cell_group[few], "'"), pooled, reml)
+  }
+  list(kernel = kernel, value = exp(log(var$v[cells])), messages = messages)
+}
+
+#' @noRd
+is_flag <- function(x) isTRUE(x) || isFALSE(x)
+
+#' @noRd
+#' @details Records of one Feature of the fast path, as `run_logged()` returns them.
+warning_records <- function(feature, messages) {
+  list(feature = feature, types = rep("warning", length(messages)), messages = messages,
+       blocks = rep(NA_character_, length(messages)))
+}
+
+#' @noRd
+#' @details Indices of the cells of the Feature `i`, as a function of `i`.
+cells_by_feature <- function(u) {
+  first <- match(seq_along(u$features), u$cell_feature)
+  n <- tabulate(u$cell_feature, nbins = length(u$features))
+  function(i) seq.int(first[i], length.out = n[i])
+}
+
+#' @noRd
+#' @details The rows of the irregular Features, split by Feature for the Feature loop.
+irregular_features <- function(data, u, irregular) {
+  feature <- as.character(data[[u$column]])
+  split_by_feature(data[feature %in% u$features[irregular], , drop = FALSE])
 }
 
 #' @noRd
@@ -118,8 +159,7 @@ replicates_message <- function(df, df_warn, label, pooled, reml) {
 #'   `bayesomics_posterior_set` identical to that of the Feature loop, or `NULL` when the fast
 #'   path does not apply (the caller then runs the loop).
 posterior_univariate <- function(data, kern, mu_0, lambda_0, pooled, df_warn, reml, incomplete) {
-  flag <- function(x) isTRUE(x) || isFALSE(x)
-  if (!flag(pooled) || !flag(reml) || !is.numeric(df_warn) || length(df_warn) != 1 || is.na(df_warn) ||
+  if (!is_flag(pooled) || !is_flag(reml) || !is.numeric(df_warn) || length(df_warn) != 1 || is.na(df_warn) ||
       length(mu_0) > 1) {
     return(NULL)
   }
@@ -136,16 +176,13 @@ posterior_univariate <- function(data, kern, mu_0, lambda_0, pooled, df_warn, re
 
   mu <- if (is.null(mu_0)) by_code(u$y, u$row_feature, nf, mean) else rep(mu_0, nf)
   irregular <- u$irregular
-  first_cell <- match(seq_len(nf), u$cell_feature)
-  n_cells <- tabulate(u$cell_feature, nbins = nf)
-  cells_of <- function(i) seq.int(first_cell[i], length.out = n_cells[i])
+  cells_of <- cells_by_feature(u)
 
   fitted <- NULL
   if (is.null(kern)) {
     var <- univariate_variance(u, mu, lambda_0, pooled, reml)
     irregular <- irregular | var$irregular
     template <- keRnel::white_noise_kernel(noise = 1)
-    noise_kernel <- function(v) keRnel::set_free_params(template, log(v))
     levels_group <- levels(factor(u$cell_group))   # the order split() gives to the groups
   } else if (from_fit) {
     fitted <- unclass(kern)
@@ -185,22 +222,10 @@ posterior_univariate <- function(data, kern, mu_0, lambda_0, pooled, df_warn, re
     messages <- note_univariate
 
     if (is.null(kern)) {
-      if (pooled) {
-        kernel <- noise_kernel(var$v[i])
-        value  <- exp(log(var$v[i]))
-        if (var$df[i] < df_warn) {
-          messages <- c(messages, replicates_message(var$df[i], df_warn, "all groups", pooled, reml))
-        }
-      } else {
-        sorted <- cells[order(match(groups, levels_group))]
-        kernel <- lapply(var$v[sorted], noise_kernel)
-        names(kernel) <- u$cell_group[sorted]
-        value <- exp(log(var$v[cells]))
-        for (j in sorted[var$df[sorted] < df_warn]) {
-          messages <- c(messages, replicates_message(var$df[j], df_warn,
-                                                     paste0("group '", u$cell_group[j], "'"), pooled, reml))
-        }
-      }
+      closed <- univariate_closed_form(u, var, i, cells, pooled, df_warn, reml, template, levels_group)
+      kernel <- closed$kernel
+      value <- closed$value
+      messages <- c(messages, closed$messages)
     } else {
       kernel <- if (from_fit) fitted[[at[i]]] else kern
       value <- if (!is.null(shared_value)) shared_value
@@ -230,14 +255,12 @@ posterior_univariate <- function(data, kern, mu_0, lambda_0, pooled, df_warn, re
            feature = u$features[i], block = NULL, columns = u$columns),
       class = "bayesomics_posterior"
     )
-    outs[[i]] <- list(feature = u$features[i], types = rep("warning", length(messages)),
-                      messages = messages, blocks = rep(NA_character_, length(messages)))
+    outs[[i]] <- warning_records(u$features[i], messages)
   }
 
   # Irregular Features go through the Feature loop, which gives their errors and warnings
   if (any(irregular)) {
-    feature <- as.character(data[[u$column]])
-    rest <- split_by_feature(data[feature %in% u$features[irregular], , drop = FALSE])
+    rest <- irregular_features(data, u, irregular)
     for (f in names(rest)) {
       i <- match(f, u$features)
       out <- run_logged(f, function(note) {
@@ -256,4 +279,69 @@ posterior_univariate <- function(data, kern, mu_0, lambda_0, pooled, df_warn, re
                       lambda_0 = rep(lambda_0, length(results)), stringsAsFactors = FALSE)
   structure(results, class = "bayesomics_posterior_set", log = build_log(outs), prior = prior,
             features = u$features, feature_column = u$column)
+}
+
+#' @noRd
+#' @details `fit_kernel(kern = NULL)` of univariate data with a Feature column. Returns a
+#'   `bayesomics_fit_set` identical to that of the Feature loop, or `NULL` when the fast path
+#'   does not apply.
+fit_univariate <- function(data, kern, mu_0, lambda_0, reml, pooled, pen_diag, verbose, max_iter,
+                           factr, pgtol, track_trace, df_warn, incomplete) {
+  if (!is.null(kern) || !is_flag(pooled) || !is_flag(reml) || !is.numeric(df_warn) ||
+      length(df_warn) != 1 || is.na(df_warn) || length(mu_0) > 1) {
+    return(NULL)
+  }
+  u <- univariate_cells(data)
+  if (is.null(u)) return(NULL)
+  nf <- length(u$features)
+  check_loop_args(kern, lambda_0, mu_0, nf, fitting = TRUE)
+
+  mu <- if (is.null(mu_0)) by_code(u$y, u$row_feature, nf, mean) else rep(mu_0, nf)
+  var <- univariate_variance(u, mu, lambda_0, pooled, reml)
+  irregular <- u$irregular | var$irregular
+  cells_of <- cells_by_feature(u)
+  template <- keRnel::white_noise_kernel(noise = 1)
+  levels_group <- levels(factor(u$cell_group))
+  note_univariate <- univariate_message()
+
+  fits <- vector("list", nf)
+  names(fits) <- u$features
+  outs <- vector("list", nf)
+
+  for (i in which(!irregular)) {
+    closed <- univariate_closed_form(u, var, i, cells_of(i), pooled, df_warn, reml, template, levels_group)
+    fits[[i]] <- closed$kernel
+    outs[[i]] <- warning_records(u$features[i], c(note_univariate, closed$messages))
+  }
+
+  if (any(irregular)) {
+    rest <- irregular_features(data, u, irregular)
+    for (f in names(rest)) {
+      i <- match(f, u$features)
+      out <- run_logged(f, function(note) {
+        fit_cell(rest[[f]], f, note, kern, mu_0, lambda_0, reml, pooled, pen_diag, verbose, max_iter,
+                 factr, pgtol, track_trace, df_warn, incomplete)
+      })
+      if (!is.null(out$result)) fits[[i]] <- out$result
+      outs[[i]] <- out
+    }
+  }
+
+  warn_if_all_failed(fits, "kernel fit")
+  fits <- fits[!vapply(fits, is.null, logical(1))]
+  structure(fits, class = "bayesomics_fit_set", log = build_log(outs),
+            table = white_noise_table(fits, pooled), features = u$features, feature_column = u$column)
+}
+
+#' @noRd
+#' @details `fit_table()` of closed-form fits, built in one go.
+white_noise_table <- function(fits, pooled) {
+  if (!length(fits)) return(fit_table(fits))
+  kernels <- if (pooled) unname(fits) else unlist(unname(fits), recursive = FALSE)
+  tab <- data.frame(Feature = if (pooled) names(fits) else rep(names(fits), lengths(fits)),
+                    Block = rep(NA_character_, length(kernels)), stringsAsFactors = FALSE)
+  if (!pooled) tab$Group <- names(kernels)
+  tab$noise <- vapply(kernels, white_noise_value, numeric(1), USE.NAMES = FALSE)
+  tab$converged <- rep(NA, length(kernels))
+  tab
 }

@@ -70,3 +70,26 @@ test_that("the fast path leaves other data to the Feature loop", {
   expect_null(posterior_univariate(d, NULL, NULL, 1, TRUE, 8, FALSE, "error"))
   expect_null(posterior_univariate(univariate_block_data(), NULL, NULL, 1, TRUE, 8, FALSE, "error"))
 })
+
+test_that("the fast path of fit_kernel() returns what the Feature loop returns", {
+  d <- fast_path_data()
+  quiet <- function(expr) suppressMessages(suppressWarnings(expr))
+  cases <- list(list(), list(pooled = FALSE), list(mu_0 = 0.3, lambda_0 = 2, df_warn = 4),
+                list(reml = TRUE), list(reml = TRUE, pooled = FALSE))
+  defaults <- alist(kern = NULL, mu_0 = NULL, lambda_0 = 1, reml = FALSE, pooled = TRUE,
+                    pen_diag = 1e-6, verbose = FALSE, max_iter = 1000, factr = 1e7, pgtol = 0,
+                    track_trace = FALSE, df_warn = 8, incomplete = "error")
+  for (case in cases) {
+    a <- defaults
+    a[names(case)] <- case
+    fast <- quiet(do.call(fit_univariate, c(list(d), a)))
+    loop <- quiet(do.call(fit_by_feature, c(list(split_by_feature(d), count_cells(d)), a)))
+    expect_false(is.null(fast))
+    expect_identical(plain_result(fast), plain_result(loop))
+  }
+})
+
+test_that("the fast path of fit_kernel() leaves a given kernel to the Feature loop", {
+  expect_null(fit_univariate(univariate_data(), keRnel::white_noise_kernel(noise = 1), NULL, 1, FALSE,
+                             TRUE, 1e-6, FALSE, 1000, 1e7, 0, FALSE, 8, "error"))
+})

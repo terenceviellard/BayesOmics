@@ -50,13 +50,15 @@ position_matrix <- function(positions) {
 #' Warn when few replicates (or, for REML, residual degrees of freedom) are available
 #' @noRd
 check_replicates <- function(n_rep, df_warn, label, pooled, reml = FALSE) {
-  if (n_rep < df_warn) {
-    pooling_hint <- if (pooled) "" else ", or pooled = TRUE to share replicates across groups"
-    what <- if (reml) " residual degree(s) of freedom (replicates minus groups)" else " replicate(s)"
-    warning("Only ", n_rep, what, " for ", label, " (below df_warn = ", df_warn,
-            "): the variance estimate will be imprecise -- consider more replicates", pooling_hint, ".",
-            call. = FALSE)
-  }
+  if (n_rep < df_warn) warning(replicates_text(n_rep, df_warn, label, pooled, reml), call. = FALSE)
+}
+
+#' @noRd
+replicates_text <- function(n_rep, df_warn, label, pooled, reml = FALSE) {
+  pooling_hint <- if (pooled) "" else ", or pooled = TRUE to share replicates across groups"
+  what <- if (reml) " residual degree(s) of freedom (replicates minus groups)" else " replicate(s)"
+  paste0("Only ", n_rep, what, " for ", label, " (below df_warn = ", df_warn,
+         "): the variance estimate will be imprecise -- consider more replicates", pooling_hint, ".")
 }
 
 #' Groups with a single replicate carry no information for REML: error if none has two, message otherwise
@@ -359,6 +361,9 @@ fit_kernel <- function(data, kern = NULL, mu_0 = NULL, lambda_0 = 1, reml = FALS
                        pen_diag = 1e-6, verbose = FALSE, max_iter = 1000, factr = 1e7, pgtol = 0,
                        track_trace = FALSE, df_warn = 8, incomplete = c("error", "drop")) {
   incomplete <- match.arg(incomplete)
+  fast <- fit_univariate(data, kern, mu_0, lambda_0, reml, pooled, pen_diag, verbose, max_iter,
+                         factr, pgtol, track_trace, df_warn, incomplete)
+  if (!is.null(fast)) return(fast)
   cells <- split_by_feature(data)
   if (!is.null(cells)) {
     return(fit_by_feature(cells, count_cells(data), kern, mu_0, lambda_0, reml, pooled, pen_diag,
