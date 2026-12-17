@@ -547,13 +547,7 @@ then investigate the posterior distribution of the abundance difference across a
 #| label: fig-dpp4-baseline
 #| fig-cap: "Marginal posterior distributions of mean DPP4 abundance at baseline."
 
-plot_posterior_overlap(
-  samples_P27487,
-  group1 = "Cured",
-  group2 = "Relapsed",
-  position = 0,
-  feature = "P27487"
-)
+plot_posterior_overlap(posterior, position = 0, feature = "P27487")
 ```
 
 The marginal posterior distributions suggest higher mean DPP4 abundance in cured participants at baseline. 
@@ -634,8 +628,8 @@ $$
 #| label: fig-dpp4-joint
 #| fig-cap: "Posterior distribution of the number of time points with higher mean DPP4 abundance in cured participants."
 
-multi_diff_P27487 <- compute_multi_diff(samples_P27487)
-plot_multi_diff(multi_diff_P27487[["P27487"]])
+# The count is that of the second group of the pair above the first: Cured above Relapsed
+plot_multi_diff(posterior, feature = "P27487", pairs = list(c("Relapsed", "Cured")))
 ```
 
 The distribution of $N^+$ summarises the temporal consistency of differential abundance. 
