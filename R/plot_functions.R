@@ -1,51 +1,40 @@
 #' @importFrom ggplot2 ggplot aes geom_ribbon geom_area geom_vline geom_label geom_point
 #' @importFrom ggplot2 geom_line geom_bar geom_tile geom_text facet_wrap
 #' @importFrom ggplot2 scale_fill_manual scale_colour_manual scale_fill_gradient
-#' @importFrom ggplot2 theme_classic theme element_line element_rect element_text ylab xlab labs
+#' @importFrom ggplot2 theme_minimal theme element_blank element_text ylab xlab labs
 #' @importFrom ggplot2 xlim ggtitle
 #' @importFrom tibble tibble
 #' @importFrom gridExtra grid.arrange
 #' @importFrom stats density quantile
 #' @importFrom rlang .data
 
-## Shared colour palette (ColorBrewer "Set2" -- a colourblind-safe
-## qualitative set; https://colorbrewer2.org) so every plot_*() function
-## draws from the same family instead of each picking its own (the previous
-## mix of a custom pastel pink/blue, discrete viridis, and continuous
-## viridis read as several unrelated plots). `.bo_centre`/`.bo_tail` are the
-## two-colour pair used for every "two things being compared" plot (the
-## within-/outside-credible-interval shading, and the two groups' density
-## curves in plot_posterior_overlap()); `.bo_palette` is the full 8-colour
-## set used when more than two categories need distinct colours (e.g.
-## plot_posterior_mean() with more than 2 groups).
-.bo_palette <- c(
-  "#66C2A5", "#FC8D62", "#8DA0CB", "#E78AC3",
-  "#A6D854", "#FFD92F", "#E5C494", "#B3B3B3"
-)
-.bo_centre <- .bo_palette[3]   # blue-purple: within-CI / first group of a pair
-.bo_tail   <- .bo_palette[2]   # salmon: outside-CI / second group of a pair
-.bo_line   <- "grey35"         # neutral reference line / axis colour
+## Colours and theme shared by every plot_*() function. The group colours are assigned
+## in a fixed order and stay distinguishable with the common colour vision deficiencies
+## up to six groups; there is no seventh colour on purpose.
+.bo_palette <- c("#1d5c96", "#c4622d", "#2a8c6a", "#8a5aab", "#b08400", "#b0436e")
+.bo_centre <- .bo_palette[1]   # within the credible interval / first group of a pair
+.bo_tail   <- .bo_palette[2]   # outside the credible interval / second group of a pair
+.bo_line   <- "grey35"         # neutral reference line
+.bo_bar    <- "#4a5568"        # bars and histograms (no group identity)
+.bo_alert  <- "#B2182B"        # threshold line, half-of-the-positions line
+.bo_low    <- "#f7f7f5"        # light end of the distance / overlap scale
+.bo_high   <- "#27384f"        # dark end: the groups differ
 
-## Discrete colour scale for an arbitrary number of categories, recycling
-## .bo_palette and extending it (via interpolation) past its 8 native
-## colours rather than erroring -- plot_posterior_mean() has no fixed
-## number of groups.
 #' @noRd
 bo_discrete_colours <- function(n) {
-  if (n <= length(.bo_palette)) {
-    .bo_palette[seq_len(n)]
-  } else {
-    grDevices::colorRampPalette(.bo_palette)(n)
+  if (n > length(.bo_palette)) {
+    stop("Cannot plot ", n, " groups: at most ", length(.bo_palette),
+         " can be told apart by colour. Keep fewer groups.", call. = FALSE)
   }
+  .bo_palette[seq_len(n)]
 }
 
 #' @noRd
 theme_bayesomics <- function() {
-  ggplot2::theme_classic() +
+  ggplot2::theme_minimal() +
     ggplot2::theme(
       plot.title = ggplot2::element_text(face = "plain", size = 11, colour = "grey25"),
-      axis.line = ggplot2::element_line(linewidth = 0.3, colour = .bo_line),
-      strip.background = ggplot2::element_rect(fill = "grey95", colour = NA),
+      panel.grid.minor = ggplot2::element_blank(),
       strip.text = ggplot2::element_text(face = "plain", colour = "grey25")
     )
 }

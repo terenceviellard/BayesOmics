@@ -149,7 +149,7 @@ test_that("more than two groups: three separate ggplots in a bayesomics_plots ob
 
 test_that("more than two groups: the number of plots does not grow with the number of groups", {
   d8 <- make_draws(paste0("G", 1:8), n_pos = 2, n = 60)
-  expect_length(plot_distrib(d8, position = 1), 3)
+  expect_error(plot_distrib(d8, position = 1), "at most 6")
 })
 
 test_that("more than two groups: top_n_pairs limits the facets", {
@@ -287,7 +287,7 @@ test_that("plot_posterior_mean: a univariate table gives one point per group", {
 })
 
 test_that("plot_posterior_mean: works for many groups (palette extends)", {
-  expect_s3_class(plot_posterior_mean(make_draws(paste0("G", 1:12), n_pos = 2, n = 20)), "ggplot")
+  expect_error(plot_posterior_mean(make_draws(paste0("G", 1:12), n_pos = 2, n = 20)), "at most 6")
 })
 
 # -- end to end -----------------------------------------------------------------------------------------------
