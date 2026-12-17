@@ -36,11 +36,7 @@ input in its own column.
 
 ``` r
 
-ggplot(data[data$Sample == 1, ], aes(Input_1, Input_2, color = Output)) +
-  geom_point(size = 3) +
-  facet_wrap(~Group) +
-  scale_color_viridis_c() +
-  labs(x = "Input dim 1", y = "Input dim 2", color = "Output")
+plot_data(data)
 ```
 
 ![](multi_dim_input_files/figure-html/unnamed-chunk-3-1.png)
@@ -74,9 +70,12 @@ mat_df <- as.data.frame(as.table(K_kron))
 names(mat_df) <- c("Row", "Col", "Value")
 ggplot(mat_df, aes(Row, Col, fill = Value)) +
   geom_tile() +
-  scale_fill_gradient(low = "white", high = "#5E72A4") +
+  scale_fill_viridis_c() +
+  scale_y_discrete(limits = rev) +
   labs(title = "kronecker(K2, K1): the 2D grid kernel matrix", x = NULL, y = NULL) +
-  theme(axis.text = element_blank(), axis.ticks = element_blank())
+  coord_equal() +
+  theme_minimal() +
+  theme(axis.text = element_blank(), panel.grid = element_blank())
 ```
 
 ![Heatmap of kronecker(K2, K1), a 30x30 matrix with a repeating
@@ -119,6 +118,31 @@ group_diff(posterior)
 Recovered `length_scale` lands in the same ballpark as the simulated
 value (`20`), confirming the kernel is correctly picking up correlation
 jointly across both dimensions, not just the first one.
+
+With two inputs the plots become maps: the posterior mean of every
+group, the overlap of the two groups at every position, and the fitted
+covariance:
+
+``` r
+
+plot_trajectory(posterior)
+```
+
+![](multi_dim_input_files/figure-html/unnamed-chunk-8-1.png)
+
+``` r
+
+plot_univariate_comparison(posterior, threshold = 0.2)
+```
+
+![](multi_dim_input_files/figure-html/unnamed-chunk-8-2.png)
+
+``` r
+
+plot_covariance(posterior)
+```
+
+![](multi_dim_input_files/figure-html/unnamed-chunk-8-3.png)
 
 ## Takeaways
 

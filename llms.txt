@@ -124,13 +124,14 @@ classes, pairwise kernel computation, and hyperparameter management.
 Both packages are installed together via
 `pak::pak("terenceviellard/BayesOmics")`.
 
-CRAN dependencies: `mvtnorm`, `ggplot2`, `dplyr`, `gridExtra`.
+CRAN dependencies: `mvtnorm`, `ggplot2`, `dplyr`.
 
 ## Go further
 
 | Vignette | What you will find |
 |----|----|
 | [01 Basic pipeline](https://terenceviellard.github.io/BayesOmics/articles/basic_pipeline.html) | The complete two-group walkthrough - kernel choice, hyperparameter fitting, posterior computation, [`group_diff()`](https://terenceviellard.github.io/BayesOmics/reference/group_diff.md). |
+| [Which plot for which question](https://terenceviellard.github.io/BayesOmics/articles/plots.html) | The plots of the package, what each one answers and what it takes. |
 | [05 More than two groups](https://terenceviellard.github.io/BayesOmics/articles/multi_group.html) | Reading a [`group_diff()`](https://terenceviellard.github.io/BayesOmics/reference/group_diff.md) matrix and [`plot_multi_diff()`](https://terenceviellard.github.io/BayesOmics/reference/plot_multi_diff.md) output for more than two groups (e.g. a dose-response design). |
 | [06 Interpreting scores](https://terenceviellard.github.io/BayesOmics/articles/interpret_scores.html) | Ranking many Features by their Wasserstein score, reading the distribution of scores and choosing a threshold. |
 | [07 Unequal sample sizes](https://terenceviellard.github.io/BayesOmics/articles/unequal_sample_size.html) | How unbalanced designs affect posterior width and the distance, and why the comparison remains valid with unequal sample sizes. |
@@ -222,20 +223,22 @@ CRAN dependencies: `mvtnorm`, `ggplot2`, `dplyr`, `gridExtra`.
 
 ## Plots
 
-- [`plot_distrib()`](https://terenceviellard.github.io/BayesOmics/reference/plot_distrib.md)
-  : Plot the posterior distribution(s) of the difference of means
-- [`plot_distrib_each_pair()`](https://terenceviellard.github.io/BayesOmics/reference/plot_distrib_each_pair.md)
-  : Plot each pairwise group comparison separately
-- [`plot_group_overlap_heatmap()`](https://terenceviellard.github.io/BayesOmics/reference/plot_group_overlap_heatmap.md)
-  : Plot a heatmap of pairwise group overlap coefficients
+- [`plot_trajectory()`](https://terenceviellard.github.io/BayesOmics/reference/plot_trajectory.md)
+  : Plot the posterior mean of every group
+- [`plot_univariate_comparison()`](https://terenceviellard.github.io/BayesOmics/reference/plot_univariate_comparison.md)
+  : Compare two groups position by position
+- [`plot_data()`](https://terenceviellard.github.io/BayesOmics/reference/plot_data.md)
+  : Plot the observations before any model
+- [`plot_scores()`](https://terenceviellard.github.io/BayesOmics/reference/plot_scores.md)
+  : Plot the distribution of the group differences over all Features
+- [`plot_covariance()`](https://terenceviellard.github.io/BayesOmics/reference/plot_covariance.md)
+  : Plot the covariance between positions given by the kernel
+- [`plot_group_diff()`](https://terenceviellard.github.io/BayesOmics/reference/plot_group_diff.md)
+  : Plot the distance between every pair of groups
 - [`plot_multi_diff()`](https://terenceviellard.github.io/BayesOmics/reference/plot_multi_diff.md)
-  : Plot a multivariate summary of group differences
-- [`plot_posterior_mean()`](https://terenceviellard.github.io/BayesOmics/reference/plot_posterior_mean.md)
-  : Plot the posterior mean as a function of the input
+  : Plot the number of positions where a group is above another
 - [`plot_posterior_overlap()`](https://terenceviellard.github.io/BayesOmics/reference/plot_posterior_overlap.md)
-  : Plot overlaid posterior distributions and their overlap
-- [`print(`*`<bayesomics_plots>`*`)`](https://terenceviellard.github.io/BayesOmics/reference/print.bayesomics_plots.md)
-  : Print a set of BayesOmics plots
+  : Plot the posterior distributions of the groups at one position
 
 # Articles
 
@@ -258,6 +261,12 @@ Your first comparison, from simulated data to your own dataset.
 
   The full two-group pipeline on simulated data: kernel, hyperparameter
   fit, posteriors, group comparison.
+
+- [Which plot for which
+  question](https://terenceviellard.github.io/BayesOmics/articles/plots.md):
+
+  The nine plots of the package, what each one answers and what it
+  takes.
 
 - [02 · Univariate mode: comparing two groups with no
   input](https://terenceviellard.github.io/BayesOmics/articles/univariate.md):

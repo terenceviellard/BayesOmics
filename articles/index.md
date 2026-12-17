@@ -20,6 +20,12 @@ Your first comparison, from simulated data to your own dataset.
   The full two-group pipeline on simulated data: kernel, hyperparameter
   fit, posteriors, group comparison.
 
+- [Which plot for which
+  question](https://terenceviellard.github.io/BayesOmics/articles/plots.md):
+
+  The nine plots of the package, what each one answers and what it
+  takes.
+
 - [02 · Univariate mode: comparing two groups with no
   input](https://terenceviellard.github.io/BayesOmics/articles/univariate.md):
 

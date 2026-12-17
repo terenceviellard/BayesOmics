@@ -48,6 +48,7 @@
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Beginner</h6></li>
     <li><a class="dropdown-item" href="../articles/basic_pipeline.html">01 · Basic pipeline: comparing two groups with a spatial kernel</a></li>
+    <li><a class="dropdown-item" href="../articles/plots.html">Which plot for which question</a></li>
     <li><a class="dropdown-item" href="../articles/univariate.html">02 · Univariate mode: comparing two groups with no input</a></li>
     <li><a class="dropdown-item" href="../articles/real_data.html">03 · Working from real data instead of a simulation</a></li>
     <li><hr class="dropdown-divider"></li>
@@ -185,34 +186,20 @@ of each group:</p>
 <div class="section level2">
 <h2 id="visualizing-the-fitted-kernels">Visualizing the fitted kernels<a class="anchor" aria-label="anchor" href="#visualizing-the-fitted-kernels"></a>
 </h2>
-<p>Since these are <code>variance * se_kernel(length_scale)</code>
-kernels (plus noise on the diagonal), their shape is described by the
-covariance between two Input positions as a function of the distance
-between them. Plotting that curve for the pooled kernel and for each
-group’s own non-pooled kernel shows what “compromise” means here: the
-pooled curve sits between the two:</p>
+<p><code><a href="../reference/plot_covariance.html">plot_covariance()</a></code> shows the covariance that a fitted
+kernel gives between the positions, without its white noise. One shared
+kernel gives one matrix; one kernel per group gives one matrix per
+group, the panels sharing one colour scale:</p>
 <div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">dist_grid</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/seq.html" class="external-link">seq</a></span><span class="op">(</span><span class="fl">0.001</span>, <span class="fl">15</span>, length.out <span class="op">=</span> <span class="fl">100</span><span class="op">)</span></span>
-<span><span class="va">ref</span>      <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/matrix.html" class="external-link">matrix</a></span><span class="op">(</span><span class="fl">0</span>, nrow <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span>
-<span><span class="va">grid_mat</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/matrix.html" class="external-link">matrix</a></span><span class="op">(</span><span class="va">dist_grid</span>, ncol <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span>
-<span></span>
-<span><span class="va">curve_df</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/cbind.html" class="external-link">rbind</a></span><span class="op">(</span></span>
-<span>  <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>distance <span class="op">=</span> <span class="va">dist_grid</span>,</span>
-<span>             covariance <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/vector.html" class="external-link">as.vector</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/pkg/keRnel/man/evaluate.html" class="external-link">evaluate</a></span><span class="op">(</span><span class="va">kern_pooled</span>, <span class="va">ref</span>, <span class="va">grid_mat</span><span class="op">)</span><span class="op">)</span>,</span>
-<span>             Kernel <span class="op">=</span> <span class="st">"Pooled (shared)"</span><span class="op">)</span>,</span>
-<span>  <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>distance <span class="op">=</span> <span class="va">dist_grid</span>,</span>
-<span>             covariance <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/vector.html" class="external-link">as.vector</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/pkg/keRnel/man/evaluate.html" class="external-link">evaluate</a></span><span class="op">(</span><span class="va">kern_by_group</span><span class="op">$</span><span class="va">Control</span>, <span class="va">ref</span>, <span class="va">grid_mat</span><span class="op">)</span><span class="op">)</span>,</span>
-<span>             Kernel <span class="op">=</span> <span class="st">"Control (non-pooled)"</span><span class="op">)</span>,</span>
-<span>  <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>distance <span class="op">=</span> <span class="va">dist_grid</span>,</span>
-<span>             covariance <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/vector.html" class="external-link">as.vector</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/pkg/keRnel/man/evaluate.html" class="external-link">evaluate</a></span><span class="op">(</span><span class="va">kern_by_group</span><span class="op">$</span><span class="va">Treatment</span>, <span class="va">ref</span>, <span class="va">grid_mat</span><span class="op">)</span><span class="op">)</span>,</span>
-<span>             Kernel <span class="op">=</span> <span class="st">"Treatment (non-pooled)"</span><span class="op">)</span></span>
-<span><span class="op">)</span></span>
-<span></span>
-<span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/ggplot.html" class="external-link">ggplot</a></span><span class="op">(</span><span class="va">curve_df</span>, <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/aes.html" class="external-link">aes</a></span><span class="op">(</span><span class="va">distance</span>, <span class="va">covariance</span>, color <span class="op">=</span> <span class="va">Kernel</span><span class="op">)</span><span class="op">)</span> <span class="op">+</span></span>
-<span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/geom_path.html" class="external-link">geom_line</a></span><span class="op">(</span>linewidth <span class="op">=</span> <span class="fl">1</span><span class="op">)</span> <span class="op">+</span></span>
-<span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/labs.html" class="external-link">labs</a></span><span class="op">(</span>x <span class="op">=</span> <span class="st">"Distance between Input positions"</span>, y <span class="op">=</span> <span class="st">"Kernel covariance"</span>,</span>
-<span>       title <span class="op">=</span> <span class="st">"Fitted kernel shape: pooled vs. non-pooled"</span><span class="op">)</span></span></code></pre></div>
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/plot_covariance.html">plot_covariance</a></span><span class="op">(</span><span class="fu"><a href="../reference/posterior_mean.html">posterior_mean</a></span><span class="op">(</span><span class="va">data</span>, <span class="va">kern_pooled</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
 <p><img src="pooled_vs_nonpooled_files/figure-html/unnamed-chunk-5-1.png" class="r-plt" alt="" width="576"></p>
+<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/plot_covariance.html">plot_covariance</a></span><span class="op">(</span><span class="fu"><a href="../reference/posterior_mean.html">posterior_mean</a></span><span class="op">(</span><span class="va">data</span>, <span class="va">kern_by_group</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
+<p><img src="pooled_vs_nonpooled_files/figure-html/unnamed-chunk-5-2.png" class="r-plt" alt="" width="576"></p>
+<p>The <code>Treatment</code> matrix is brighter than the
+<code>Control</code> one: its variance is larger. The pooled matrix has
+its own colour scale (compare the legends): its largest value lies
+between those of the two groups.</p>
 </div>
 <div class="section level2">
 <h2 id="takeaways">Takeaways<a class="anchor" aria-label="anchor" href="#takeaways"></a>

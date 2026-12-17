@@ -24,6 +24,7 @@
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Beginner</h6></li>
     <li><a class="dropdown-item" href="../articles/basic_pipeline.html">01 · Basic pipeline: comparing two groups with a spatial kernel</a></li>
+    <li><a class="dropdown-item" href="../articles/plots.html">Which plot for which question</a></li>
     <li><a class="dropdown-item" href="../articles/univariate.html">02 · Univariate mode: comparing two groups with no input</a></li>
     <li><a class="dropdown-item" href="../articles/real_data.html">03 · Working from real data instead of a simulation</a></li>
     <li><hr class="dropdown-divider"></li>
@@ -87,8 +88,11 @@
 </ul></div>
 <div class="section level3">
 <h3 id="plots-0-1-0">Plots<a class="anchor" aria-label="anchor" href="#plots-0-1-0"></a></h3>
-<ul><li>Plots take the table of draws and select what to show with <code>position =</code> (an input value, a label such as <code>"Input=80"</code>, or a named list) and <code>feature =</code> (needed only with several Features).</li>
-<li>Multi-group plots (<code><a href="../reference/plot_distrib.html">plot_distrib()</a></code> with more than two groups, <code><a href="../reference/plot_multi_diff.html">plot_multi_diff()</a></code>) return <code>bayesomics_plots</code> objects, printed one under the other.</li>
+<ul><li>Every plot takes the result of <code><a href="../reference/posterior_mean.html">posterior_mean()</a></code>, except <code><a href="../reference/plot_data.html">plot_data()</a></code>, which takes the data: <code><a href="../reference/plot_data.html">plot_data()</a></code>, <code><a href="../reference/plot_trajectory.html">plot_trajectory()</a></code>, <code><a href="../reference/plot_univariate_comparison.html">plot_univariate_comparison()</a></code>, <code><a href="../reference/plot_posterior_overlap.html">plot_posterior_overlap()</a></code>, <code><a href="../reference/plot_multi_diff.html">plot_multi_diff()</a></code>, <code><a href="../reference/plot_group_diff.html">plot_group_diff()</a></code>, <code><a href="../reference/plot_scores.html">plot_scores()</a></code> and <code><a href="../reference/plot_covariance.html">plot_covariance()</a></code>. See the article “Which plot for which question”.</li>
+<li>Each returns one <code>ggplot</code>, with a common colour charter; a group keeps its colour from one plot to the next.</li>
+<li>
+<code><a href="../reference/plot_multi_diff.html">plot_multi_diff()</a></code> shows the distribution of the number of positions where the second group of a pair is above the first.</li>
+<li>Removed, without alias: <code>plot_distrib()</code>, <code>plot_distrib_each_pair()</code>, <code>plot_posterior_mean()</code> and <code>plot_group_overlap_heatmap()</code>. <code>gridExtra</code> is no longer a dependency.</li>
 </ul></div>
 </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

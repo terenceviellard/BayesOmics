@@ -39,11 +39,11 @@ kern <- keRnel::variance_kernel(variance = 1) * keRnel::se_kernel(length_scale =
 posterior <- posterior_mean(data, kern)
 draws <- sample_posterior(posterior, n = 100)
 head(draws)
-#>     Feature Group    Input Iter     Draw
-#> 1 Feature_1     1 1.609995    1 14.09796
-#> 2 Feature_1     1 1.609995    2 13.31388
-#> 3 Feature_1     1 1.609995    3 14.52389
-#> 4 Feature_1     1 1.609995    4 14.31298
-#> 5 Feature_1     1 1.609995    5 13.03472
-#> 6 Feature_1     1 1.609995    6 14.62838
+#>     Feature Group     Input Iter     Draw
+#> 1 Feature_1     1 0.2293578    1 32.92708
+#> 2 Feature_1     1 0.2293578    2 32.45889
+#> 3 Feature_1     1 0.2293578    3 32.55749
+#> 4 Feature_1     1 0.2293578    4 32.17926
+#> 5 Feature_1     1 0.2293578    5 32.99992
+#> 6 Feature_1     1 0.2293578    6 32.87314
 ```

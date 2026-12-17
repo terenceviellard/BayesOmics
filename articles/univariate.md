@@ -33,8 +33,7 @@ head(data)
 
 ``` r
 
-ggplot(data, aes(Group, Output, color = Group)) +
-  geom_jitter(width = 0.1, size = 2)
+plot_data(data)
 ```
 
 ![](univariate_files/figure-html/unnamed-chunk-3-1.png)
@@ -69,13 +68,12 @@ column.
 
 With a single position per group,
 [`plot_posterior_overlap()`](https://terenceviellard.github.io/BayesOmics/reference/plot_posterior_overlap.md)
-shows both groups’ posterior densities, with the region of overlap
-shaded:
+shows both groups’ posterior densities, with their overlap in the
+subtitle:
 
 ``` r
 
-samples <- sample_posterior(posterior, n = 2000)
-plot_posterior_overlap(samples, group1 = "Control", group2 = "Treatment")
+plot_posterior_overlap(posterior)
 ```
 
 ![](univariate_files/figure-html/unnamed-chunk-5-1.png)

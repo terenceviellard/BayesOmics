@@ -48,6 +48,7 @@
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Beginner</h6></li>
     <li><a class="dropdown-item" href="../articles/basic_pipeline.html">01 · Basic pipeline: comparing two groups with a spatial kernel</a></li>
+    <li><a class="dropdown-item" href="../articles/plots.html">Which plot for which question</a></li>
     <li><a class="dropdown-item" href="../articles/univariate.html">02 · Univariate mode: comparing two groups with no input</a></li>
     <li><a class="dropdown-item" href="../articles/real_data.html">03 · Working from real data instead of a simulation</a></li>
     <li><hr class="dropdown-divider"></li>
@@ -172,6 +173,14 @@ does not grow with it. It is the default.</li>
 </ul>
 <p>OVL is intuitive but saturates near 0 once many positions are
 compared jointly; the normalised Wasserstein stays readable. See <a href="interpret_scores.html">Interpreting scores</a> and <a href="multi_group.html">More than two groups</a>.</p>
+</div>
+<div class="section level2">
+<h2 id="looking-at-the-results">Looking at the results<a class="anchor" aria-label="anchor" href="#looking-at-the-results"></a>
+</h2>
+<p>Every plot function takes the result of
+<code><a href="../reference/posterior_mean.html">posterior_mean()</a></code>, except <code><a href="../reference/plot_data.html">plot_data()</a></code>, which
+shows the observations before any model. See <a href="plots.html">Which
+plot for which question</a>.</p>
 </div>
 <div class="section level2">
 <h2 id="several-features-results-indexed-by-feature">Several Features: results indexed by Feature<a class="anchor" aria-label="anchor" href="#several-features-results-indexed-by-feature"></a>

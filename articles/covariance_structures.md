@@ -55,17 +55,13 @@ head(data, 3)
 
 ``` r
 
-ggplot(data[data$Sample %in% 1:3, ],
-       aes(Input, Output, color = Group, group = interaction(Group, Sample))) +
-  geom_line(alpha = 0.5) +
-  geom_point(size = 1) +
-  facet_wrap(~Block, scales = "free_x")
+plot_data(data)
 ```
 
 ![](covariance_structures_files/figure-html/unnamed-chunk-3-1.png)
 
-The left curves are smooth, the right ones jump from one position to the
-next.
+The means of the left region vary smoothly, those of the right region
+jump from one position to the next.
 
 ## One kernel for everything, or one per Block
 
@@ -141,41 +137,40 @@ head(draws)
 #> 6 Feature_1 smooth     1     0    6 23.40449
 ```
 
-The draws carry a `Block` column, and plots accept it in `position =`:
+The plots take the posterior as it is, and never join two Blocks:
 
 ``` r
 
-plot_distrib(draws, group1 = "1", group2 = "2",
-             position = list(Block = "smooth", Input = 0), feature = "Feature_1")
+plot_trajectory(post, bands = TRUE)
 ```
 
 ![](covariance_structures_files/figure-html/unnamed-chunk-8-1.png)
+
+``` r
+
+plot_posterior_overlap(post, position = list(Block = "smooth", Input = 0))
+```
+
+![](covariance_structures_files/figure-html/unnamed-chunk-8-2.png)
 
 ## What the block-diagonal structure gives up
 
 Positions in different blocks are treated as independent: every
 off-block entry of the covariance is exactly `0`.
+[`plot_covariance()`](https://terenceviellard.github.io/BayesOmics/reference/plot_covariance.md)
+shows the kernel matrix without its white noise:
 
 ``` r
 
-one <- post[["Feature_1"]]
-sigma <- get_sigmak(one$groups[[1]], one$kernels)
-mat_df <- as.data.frame(as.table(sigma))
-names(mat_df) <- c("Row", "Col", "Value")
-ggplot(mat_df, aes(Row, Col, fill = Value)) +
-  geom_tile() +
-  scale_fill_gradient(low = "white", high = "#5E72A4") +
-  scale_y_discrete(limits = rev) +
-  labs(title = "One covariance per Block", x = NULL, y = NULL) +
-  theme(axis.text = element_blank(), axis.ticks = element_blank())
+plot_covariance(post)
 ```
 
-![Heatmap of the 24x24 covariance matrix of a group: a smooth block with
-strong correlations and a rough block that is almost diagonal, zero
+![Covariance matrix given by the kernels: a smooth block with strong
+correlations and a rough block that is almost diagonal, zero
 elsewhere](covariance_structures_files/figure-html/unnamed-chunk-9-1.png)
 
-The first block is dense (strong correlation between neighbours); the
-second is almost diagonal.
+The `smooth` block is dense (strong correlation between neighbours); the
+`rough` one is almost diagonal.
 
 ## Takeaways
 

@@ -81,6 +81,15 @@ scores](https://terenceviellard.github.io/BayesOmics/articles/interpret_scores.m
 and [More than two
 groups](https://terenceviellard.github.io/BayesOmics/articles/multi_group.md).
 
+## Looking at the results
+
+Every plot function takes the result of
+[`posterior_mean()`](https://terenceviellard.github.io/BayesOmics/reference/posterior_mean.md),
+except
+[`plot_data()`](https://terenceviellard.github.io/BayesOmics/reference/plot_data.md),
+which shows the observations before any model. See [Which plot for which
+question](https://terenceviellard.github.io/BayesOmics/articles/plots.md).
+
 ## Several Features: results indexed by Feature
 
 With a `Feature` column,

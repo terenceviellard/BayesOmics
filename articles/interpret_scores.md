@@ -118,13 +118,13 @@ scores_by_feature$log
 ## The distribution of the scores
 
 The first thing to look at is the distribution of the scores across all
-the Features:
+the Features, which
+[`plot_scores()`](https://terenceviellard.github.io/BayesOmics/reference/plot_scores.md)
+draws from the posteriors:
 
 ``` r
 
-ggplot(scores, aes(Score)) +
-  geom_histogram(bins = 40, fill = "grey60", color = "white") +
-  labs(x = "Wasserstein score (normalised)", y = "Number of Features")
+plot_scores(posterior)
 ```
 
 ![](interpret_scores_files/figure-html/unnamed-chunk-6-1.png)
@@ -139,7 +139,8 @@ two groups overlap:
 ggplot(scores, aes(Score, fill = Truth)) +
   geom_histogram(bins = 40, color = "white") +
   scale_fill_manual(values = c("grey70", "#E69F00", "#5E72A4")) +
-  labs(x = "Wasserstein score (normalised)", y = "Number of Features", fill = NULL)
+  labs(x = "Wasserstein score (normalised)", y = "Number of Features", fill = NULL) +
+  theme_minimal()
 ```
 
 ![](interpret_scores_files/figure-html/unnamed-chunk-7-1.png)
@@ -158,7 +159,8 @@ Plotting the scores in decreasing order shows where the curve bends:
 ggplot(scores, aes(Rank, Score, color = Truth)) +
   geom_point(size = 1.5) +
   scale_color_manual(values = c("grey60", "#E69F00", "#5E72A4")) +
-  labs(x = "Rank (1 = most different)", y = "Wasserstein score (normalised)", color = NULL)
+  labs(x = "Rank (1 = most different)", y = "Wasserstein score (normalised)", color = NULL) +
+  theme_minimal()
 ```
 
 ![](interpret_scores_files/figure-html/unnamed-chunk-8-1.png)
@@ -180,18 +182,19 @@ and the choice rests on what you will do with the list.
 
 ``` r
 
-q90      <- quantile(scores$Score, 0.90)
-domain   <- 2.5   # e.g. "a difference below this is of no interest"
-ggplot(scores, aes(Score)) +
-  geom_histogram(bins = 40, fill = "grey60", color = "white") +
-  geom_vline(xintercept = q90, linetype = "dashed", color = "#E69F00") +
-  geom_vline(xintercept = domain, linetype = "dotted", color = "#5E72A4") +
-  annotate("text", x = q90, y = Inf, label = " 90% quantile", hjust = 0, vjust = 2, color = "#E69F00") +
-  annotate("text", x = domain, y = Inf, label = " domain threshold", hjust = 0, vjust = 4, color = "#5E72A4") +
-  labs(x = "Wasserstein score (normalised)", y = "Number of Features")
+q90    <- quantile(scores$Score, 0.90)
+domain <- 2.5   # e.g. "a difference below this is of no interest"
+plot_scores(posterior, threshold = unname(q90))
 ```
 
 ![](interpret_scores_files/figure-html/unnamed-chunk-9-1.png)
+
+``` r
+
+plot_scores(posterior, threshold = domain)
+```
+
+![](interpret_scores_files/figure-html/unnamed-chunk-9-2.png)
 
 Once a threshold is chosen, the selected Features are read off the
 table. With the simulated truth we can check what each landmark keeps:

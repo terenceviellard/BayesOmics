@@ -57,21 +57,17 @@ head(data_all, 4)
 #> 4 Diet1      1     6     64
 ```
 
-Each chick is one replicate line, colored by diet – the same long-format
-data frame every other article’s
+Each point is one chick, coloured by diet, and the lines join the means
+– the same long-format data frame every other article’s
 [`simu_db_kernel()`](https://terenceviellard.github.io/BayesOmics/reference/simu_db_kernel.md)
 output has, just built by hand here instead of simulated:
 
 ``` r
 
-ggplot(data_all, aes(Input, Output, color = Group, group = interaction(Group, Sample))) +
-  geom_line(alpha = 0.4) +
-  geom_point(size = 1) +
-  labs(x = "Age (days)", y = "Weight (g)")
+plot_data(data_all) + ggplot2::labs(x = "Age (days)", y = "Weight (g)")
 ```
 
-![Individual chick growth curves (weight vs. age in days), one line per
-chick, coloured by
+![Weight of every chick against age, by diet, with the mean of each
 diet](real_data_files/figure-html/unnamed-chunk-3-1.png)
 
 ## Fit and compare, as usual
@@ -166,6 +162,23 @@ The default distance is the normalised Wasserstein: it stays
 interpretable across the 11 days at once (here on the scale of grams).
 See the metric-choice article for the alternatives and for why the
 overlap saturates with many positions.
+
+The posterior mean of each diet, and the days on which the diets overlap
+least:
+
+``` r
+
+plot_trajectory(posterior, bands = TRUE)
+```
+
+![](real_data_files/figure-html/unnamed-chunk-6-1.png)
+
+``` r
+
+plot_univariate_comparison(posterior, threshold = 0.2)
+```
+
+![](real_data_files/figure-html/unnamed-chunk-6-2.png)
 
 ## Takeaways
 

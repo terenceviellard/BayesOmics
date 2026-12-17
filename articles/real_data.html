@@ -48,6 +48,7 @@
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Beginner</h6></li>
     <li><a class="dropdown-item" href="../articles/basic_pipeline.html">01 · Basic pipeline: comparing two groups with a spatial kernel</a></li>
+    <li><a class="dropdown-item" href="../articles/plots.html">Which plot for which question</a></li>
     <li><a class="dropdown-item" href="../articles/univariate.html">02 · Univariate mode: comparing two groups with no input</a></li>
     <li><a class="dropdown-item" href="../articles/real_data.html">03 · Working from real data instead of a simulation</a></li>
     <li><hr class="dropdown-divider"></li>
@@ -177,16 +178,13 @@ an error that names it):</p>
 <span><span class="co">#&gt; 2 Diet1      1     2     51</span></span>
 <span><span class="co">#&gt; 3 Diet1      1     4     59</span></span>
 <span><span class="co">#&gt; 4 Diet1      1     6     64</span></span></code></pre></div>
-<p>Each chick is one replicate line, colored by diet – the same
-long-format data frame every other article’s
+<p>Each point is one chick, coloured by diet, and the lines join the
+means – the same long-format data frame every other article’s
 <code><a href="../reference/simu_db_kernel.html">simu_db_kernel()</a></code> output has, just built by hand here
 instead of simulated:</p>
 <div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/ggplot.html" class="external-link">ggplot</a></span><span class="op">(</span><span class="va">data_all</span>, <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/aes.html" class="external-link">aes</a></span><span class="op">(</span><span class="va">Input</span>, <span class="va">Output</span>, color <span class="op">=</span> <span class="va">Group</span>, group <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/interaction.html" class="external-link">interaction</a></span><span class="op">(</span><span class="va">Group</span>, <span class="va">Sample</span><span class="op">)</span><span class="op">)</span><span class="op">)</span> <span class="op">+</span></span>
-<span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/geom_path.html" class="external-link">geom_line</a></span><span class="op">(</span>alpha <span class="op">=</span> <span class="fl">0.4</span><span class="op">)</span> <span class="op">+</span></span>
-<span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/geom_point.html" class="external-link">geom_point</a></span><span class="op">(</span>size <span class="op">=</span> <span class="fl">1</span><span class="op">)</span> <span class="op">+</span></span>
-<span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/labs.html" class="external-link">labs</a></span><span class="op">(</span>x <span class="op">=</span> <span class="st">"Age (days)"</span>, y <span class="op">=</span> <span class="st">"Weight (g)"</span><span class="op">)</span></span></code></pre></div>
-<p><img src="real_data_files/figure-html/unnamed-chunk-3-1.png" class="r-plt" alt="Individual chick growth curves (weight vs. age in days), one line per chick, coloured by diet" width="576"></p>
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/plot_data.html">plot_data</a></span><span class="op">(</span><span class="va">data_all</span><span class="op">)</span> <span class="op">+</span> <span class="fu">ggplot2</span><span class="fu">::</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/labs.html" class="external-link">labs</a></span><span class="op">(</span>x <span class="op">=</span> <span class="st">"Age (days)"</span>, y <span class="op">=</span> <span class="st">"Weight (g)"</span><span class="op">)</span></span></code></pre></div>
+<p><img src="real_data_files/figure-html/unnamed-chunk-3-1.png" class="r-plt" alt="Weight of every chick against age, by diet, with the mean of each diet" width="576"></p>
 </div>
 <div class="section level2">
 <h2 id="fit-and-compare-as-usual">Fit and compare, as usual<a class="anchor" aria-label="anchor" href="#fit-and-compare-as-usual"></a>
@@ -274,6 +272,14 @@ diets:</p>
 interpretable across the 11 days at once (here on the scale of grams).
 See the metric-choice article for the alternatives and for why the
 overlap saturates with many positions.</p>
+<p>The posterior mean of each diet, and the days on which the diets
+overlap least:</p>
+<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/plot_trajectory.html">plot_trajectory</a></span><span class="op">(</span><span class="va">posterior</span>, bands <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></code></pre></div>
+<p><img src="real_data_files/figure-html/unnamed-chunk-6-1.png" class="r-plt" alt="" width="576"></p>
+<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/plot_univariate_comparison.html">plot_univariate_comparison</a></span><span class="op">(</span><span class="va">posterior</span>, threshold <span class="op">=</span> <span class="fl">0.2</span><span class="op">)</span></span></code></pre></div>
+<p><img src="real_data_files/figure-html/unnamed-chunk-6-2.png" class="r-plt" alt="" width="576"></p>
 </div>
 <div class="section level2">
 <h2 id="takeaways">Takeaways<a class="anchor" aria-label="anchor" href="#takeaways"></a>

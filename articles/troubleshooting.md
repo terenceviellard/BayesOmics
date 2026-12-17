@@ -180,6 +180,21 @@ combined with a very large kernel length scale.
 **Fix:** increase `pen_diag`, reduce the kernel’s length scale, or check
 for near-duplicate `Input` values in your data.
 
+## A plot refuses to draw
+
+- *More than 6 groups*: colours could not be told apart. Choose some
+  with `groups = c(...)`, or `pairs = list(...)` for the comparisons.
+  [`plot_group_diff()`](https://terenceviellard.github.io/BayesOmics/reference/plot_group_diff.md)
+  has no such limit.
+- *More than two inputs*: the plots handle one or two.
+- *This kernel is noise only*: with `kern = NULL` the positions are
+  independent, so
+  [`plot_covariance()`](https://terenceviellard.github.io/BayesOmics/reference/plot_covariance.md)
+  has nothing to show.
+- *No Feature column* in
+  [`plot_scores()`](https://terenceviellard.github.io/BayesOmics/reference/plot_scores.md):
+  it summarises many Features.
+
 ## Go further
 
 | Vignette | What you will find |

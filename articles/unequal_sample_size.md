@@ -34,14 +34,12 @@ data <- simu_db_kernel(
   integer_input = TRUE,
   input_grid    = TRUE
 )
-ggplot(data, aes(Input, Output, color = Group, group = interaction(Group, Sample))) +
-  geom_line(alpha = 0.4) +
-  geom_point(size = 1)
+plot_data(data)
 ```
 
 ![](unequal_sample_size_files/figure-html/unnamed-chunk-2-1.png)
 
-`Rare` has visibly fewer lines than `Abundant` – the asymmetry the rest
+`Rare` has visibly fewer points than `Abundant` – the asymmetry the rest
 of this example works through.
 
 ## Fit and compare, as usual
@@ -82,11 +80,17 @@ distance above already accounts for that difference correctly.
 
 ``` r
 
-samples <- sample_posterior(posterior, n = 2000)
-plot_posterior_overlap(samples, group1 = "Rare", group2 = "Abundant", position = 80)
+plot_trajectory(posterior, bands = TRUE)
 ```
 
 ![](unequal_sample_size_files/figure-html/unnamed-chunk-5-1.png)
+
+``` r
+
+plot_posterior_overlap(posterior, position = 80)
+```
+
+![](unequal_sample_size_files/figure-html/unnamed-chunk-5-2.png)
 
 `Rare`’s density is visibly wider than `Abundant`’s – fewer replicates,
 less certainty about the mean – even though both are centered where the

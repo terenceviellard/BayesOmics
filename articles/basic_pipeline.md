@@ -47,16 +47,14 @@ Feature – here there is only one.
 
 ``` r
 
-ggplot(data, aes(Input, Output, color = Group, group = interaction(Group, Sample))) +
-  geom_line(alpha = 0.4) +
-  geom_point(size = 1)
+plot_data(data)
 ```
 
 ![](basic_pipeline_files/figure-html/unnamed-chunk-3-1.png)
 
-Each line is one replicate; the two groups’ vertical offset is the
-differential signal the rest of this example tries to recover and
-quantify.
+Each point is one replicate and the lines join their means; the vertical
+offset of the groups is the differential signal the rest of this example
+tries to recover and quantify.
 
 ## Fit the kernel
 
@@ -109,41 +107,66 @@ identical posteriors (no differential signal) and it grows with the
 separation of the groups. See the metric-choice article for the
 alternatives.
 
-## Visualize one position
+## Look at the posterior
+
+[`plot_trajectory()`](https://terenceviellard.github.io/BayesOmics/reference/plot_trajectory.md)
+draws the posterior mean of every group along the input, here with its
+95% band and the observations:
 
 ``` r
 
-samples <- sample_posterior(posterior, n = 2000)
-plot_posterior_overlap(samples, group1 = "1", group2 = "2", position = 80)
+plot_trajectory(posterior, bands = TRUE, data = data)
 ```
 
 ![](basic_pipeline_files/figure-html/unnamed-chunk-6-1.png)
 
+[`plot_univariate_comparison()`](https://terenceviellard.github.io/BayesOmics/reference/plot_univariate_comparison.md)
+compares the two groups position by position, with the overlap of their
+posteriors. A threshold highlights the positions below it:
+
+``` r
+
+plot_univariate_comparison(posterior, threshold = 0.2)
+```
+
+![](basic_pipeline_files/figure-html/unnamed-chunk-7-1.png)
+
+## Visualize one position
+
+``` r
+
+plot_posterior_overlap(posterior, position = 80)
+```
+
+![](basic_pipeline_files/figure-html/unnamed-chunk-8-1.png)
+
 `position = 80` is the position whose `Input` is 80 (leaving it out
-takes the first one). The shaded region is the overlap of the two
-groups’ posteriors at that position; a position can also be given by its
-label, e.g. `"Input=80"`.
+takes the first one). The two densities are the posteriors of the
+groups’ means at that position, and the subtitle gives their overlap; a
+position can also be given by its label, e.g. `"Input=80"`.
 
 ## How many positions differ?
 
 The single-position view above does not say whether the difference is
 localized or spread across the whole region.
-[`compute_multi_diff()`](https://terenceviellard.github.io/BayesOmics/reference/compute_multi_diff.md)
-answers that from the posterior draws: the empirical probability that
-group 1 exceeds group 2 on `k` out of the 6 positions, plotted by
 [`plot_multi_diff()`](https://terenceviellard.github.io/BayesOmics/reference/plot_multi_diff.md)
-alongside the posterior mean at every position. Its result is indexed by
-Feature, and the plot takes one Feature:
+answers that with joint draws from the posteriors: the probability that
+group 2 is above group 1 on `k` out of the 6 positions. The red line
+marks half of the positions:
 
 ``` r
 
-multi_diff <- compute_multi_diff(samples)
-plot_multi_diff(multi_diff[["Feature_1"]])
+plot_multi_diff(posterior)
 ```
 
-![](basic_pipeline_files/figure-html/unnamed-chunk-7-1.png)
+![](basic_pipeline_files/figure-html/unnamed-chunk-9-1.png)
 
-The bar chart is concentrated almost entirely at `k = 0`, not spread
+[`compute_multi_diff()`](https://terenceviellard.github.io/BayesOmics/reference/compute_multi_diff.md)
+gives the same kind of numbers as a table, from the draws of
+[`sample_posterior()`](https://terenceviellard.github.io/BayesOmics/reference/sample_posterior.md)
+(it counts the positions where the first group is above).
+
+The bar chart is concentrated almost entirely at `k = 6`, not spread
 uniformly across `0`-`6`: at almost every position, group 2’s draw
 exceeds group 1’s. This is what a clear, consistent differential signal
 looks like – the same direction of effect at nearly every position.

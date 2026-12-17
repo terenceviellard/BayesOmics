@@ -26,6 +26,7 @@ returns them in long format, one row per group, position and draw."><meta proper
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Beginner</h6></li>
     <li><a class="dropdown-item" href="../articles/basic_pipeline.html">01 · Basic pipeline: comparing two groups with a spatial kernel</a></li>
+    <li><a class="dropdown-item" href="../articles/plots.html">Which plot for which question</a></li>
     <li><a class="dropdown-item" href="../articles/univariate.html">02 · Univariate mode: comparing two groups with no input</a></li>
     <li><a class="dropdown-item" href="../articles/real_data.html">03 · Working from real data instead of a simulation</a></li>
     <li><hr class="dropdown-divider"></li>
@@ -100,13 +101,13 @@ when they share the same <code>Iter</code>, so the row order does not matter.</p
 <span class="r-in"><span><span class="va">posterior</span> <span class="op">&lt;-</span> <span class="fu"><a href="posterior_mean.html">posterior_mean</a></span><span class="op">(</span><span class="va">data</span>, <span class="va">kern</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">draws</span> <span class="op">&lt;-</span> <span class="fu">sample_posterior</span><span class="op">(</span><span class="va">posterior</span>, n <span class="op">=</span> <span class="fl">100</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="va">draws</span><span class="op">)</span></span></span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>     Feature Group    Input Iter     Draw</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 1 Feature_1     1 1.609995    1 14.09796</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 2 Feature_1     1 1.609995    2 13.31388</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 3 Feature_1     1 1.609995    3 14.52389</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 4 Feature_1     1 1.609995    4 14.31298</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 5 Feature_1     1 1.609995    5 13.03472</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 6 Feature_1     1 1.609995    6 14.62838</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>     Feature Group     Input Iter     Draw</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 1 Feature_1     1 0.2293578    1 32.92708</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 2 Feature_1     1 0.2293578    2 32.45889</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 3 Feature_1     1 0.2293578    3 32.55749</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 4 Feature_1     1 0.2293578    4 32.17926</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 5 Feature_1     1 0.2293578    5 32.99992</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 6 Feature_1     1 0.2293578    6 32.87314</span>
 </code></pre></div>
     </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

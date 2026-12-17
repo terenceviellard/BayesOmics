@@ -45,6 +45,7 @@
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Beginner</h6></li>
     <li><a class="dropdown-item" href="../articles/basic_pipeline.html">01 · Basic pipeline: comparing two groups with a spatial kernel</a></li>
+    <li><a class="dropdown-item" href="../articles/plots.html">Which plot for which question</a></li>
     <li><a class="dropdown-item" href="../articles/univariate.html">02 · Univariate mode: comparing two groups with no input</a></li>
     <li><a class="dropdown-item" href="../articles/real_data.html">03 · Working from real data instead of a simulation</a></li>
     <li><hr class="dropdown-divider"></li>
@@ -252,6 +253,26 @@ kernel length scale.</p>
 <p><strong>Fix:</strong> increase <code>pen_diag</code>, reduce the
 kernel’s length scale, or check for near-duplicate <code>Input</code>
 values in your data.</p>
+</div>
+<div class="section level2">
+<h2 id="a-plot-refuses-to-draw">A plot refuses to draw<a class="anchor" aria-label="anchor" href="#a-plot-refuses-to-draw"></a>
+</h2>
+<ul>
+<li>
+<em>More than 6 groups</em>: colours could not be told apart. Choose
+some with <code>groups = c(...)</code>, or
+<code>pairs = list(...)</code> for the comparisons.
+<code><a href="../reference/plot_group_diff.html">plot_group_diff()</a></code> has no such limit.</li>
+<li>
+<em>More than two inputs</em>: the plots handle one or two.</li>
+<li>
+<em>This kernel is noise only</em>: with <code>kern = NULL</code>
+the positions are independent, so <code><a href="../reference/plot_covariance.html">plot_covariance()</a></code> has
+nothing to show.</li>
+<li>
+<em>No Feature column</em> in <code><a href="../reference/plot_scores.html">plot_scores()</a></code>: it
+summarises many Features.</li>
+</ul>
 </div>
 <div class="section level2">
 <h2 id="go-further">Go further<a class="anchor" aria-label="anchor" href="#go-further"></a>

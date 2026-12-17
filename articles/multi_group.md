@@ -40,14 +40,19 @@ posterior <- posterior_mean(data, fit)
 
 ``` r
 
-ggplot(data, aes(Input, Output, color = Group, group = interaction(Group, Sample))) +
-  geom_line(alpha = 0.4) +
-  geom_point(size = 1)
+plot_data(data)
 ```
 
 ![](multi_group_files/figure-html/unnamed-chunk-3-1.png)
 
-`Dose1` and `Dose2` visually overlap across most of the region, while
+``` r
+
+plot_trajectory(posterior)
+```
+
+![](multi_group_files/figure-html/unnamed-chunk-3-2.png)
+
+`Dose1` and `Dose2` largely overlap across most of the region, while
 `Control` and `Dose3` sit clearly apart – the same pattern the pairwise
 matrix below quantifies.
 
@@ -77,42 +82,55 @@ distance), consistent with both having the same simulated effect
 
 ## One-position heatmap
 
-At a single position, the same information is a small `g x g` tile plot
-(here the overlap of the posteriors) – useful once you want to compare
-many positions’ matrices side by side rather than reading numbers:
+[`plot_group_diff()`](https://terenceviellard.github.io/BayesOmics/reference/plot_group_diff.md)
+draws this matrix, darker where the groups differ more. At a single
+position it shows the overlap of the posteriors instead, shaded the same
+way round:
 
 ``` r
 
-samples <- sample_posterior(posterior, n = 2000)
-plot_group_overlap_heatmap(samples, position = 80)
+plot_group_diff(posterior)
 ```
 
 ![](multi_group_files/figure-html/unnamed-chunk-5-1.png)
 
-## Every pairwise comparison at once
-
-[`plot_multi_diff()`](https://terenceviellard.github.io/BayesOmics/reference/plot_multi_diff.md)
-is not capped at two groups either. With more than two groups it shows
-an at-a-glance overview immediately (a heatmap, one tile per pair, plus
-the posterior-mean panel) and returns every individual pair’s full panel
-for inspection on demand – no cap, never crammed into one shared grid:
-
 ``` r
 
-multi_diff <- compute_multi_diff(samples)  # one result per Feature
-out <- plot_multi_diff(multi_diff[["Feature_1"]])  # displays the heatmap + mean panel above
+plot_group_diff(posterior, position = 80)
 ```
 
+![](multi_group_files/figure-html/unnamed-chunk-5-2.png)
+
+## Position by position
+
+With more than two groups, say which pairs to compare:
+
 ``` r
 
-out$pairs[["Dose1_vs_Dose2"]]
+plot_univariate_comparison(posterior, pairs = list(c("Control", "Dose1"), c("Control", "Dose3")),
+                           threshold = 0.2)
+```
+
+![](multi_group_files/figure-html/unnamed-chunk-6-1.png)
+
+## How many positions differ, pair by pair
+
+[`plot_multi_diff()`](https://terenceviellard.github.io/BayesOmics/reference/plot_multi_diff.md)
+shows, for each pair you ask for, the distribution of the number of
+positions where the second group is above the first:
+
+``` r
+
+plot_multi_diff(posterior, pairs = list(c("Control", "Dose1"), c("Dose1", "Dose2"), c("Control", "Dose3")))
 ```
 
 ![](multi_group_files/figure-html/unnamed-chunk-7-1.png)
 
-`Dose1`-`Dose2` is the one panel closest to a uniform spread across
-`0`-`6`; every other pair leans toward one extreme, matching the heatmap
-above.
+`Dose3` is above `Control` at all 6 positions in nearly every draw. The
+two other pairs are less clear-cut: all 6 positions is still the most
+likely count, but lower counts keep some probability. A count says how
+many positions go the same way, not by how much: for the size of the
+difference, read the matrix above.
 
 ## Takeaways
 
@@ -121,9 +139,9 @@ above.
   special two-group code path.
 - Groups with the same underlying effect show up directly as a small
   pairwise distance, without needing a separate equivalence test.
-- [`plot_multi_diff()`](https://terenceviellard.github.io/BayesOmics/reference/plot_multi_diff.md)’s
-  heatmap is a quick overview: drill into `out$pairs[[...]]` for each
-  pair’s full panel.
+- With more than two groups,
+  [`plot_multi_diff()`](https://terenceviellard.github.io/BayesOmics/reference/plot_multi_diff.md)
+  asks which pairs to compare.
 
 ## Related
 

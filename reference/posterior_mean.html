@@ -24,6 +24,7 @@
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Beginner</h6></li>
     <li><a class="dropdown-item" href="../articles/basic_pipeline.html">01 · Basic pipeline: comparing two groups with a spatial kernel</a></li>
+    <li><a class="dropdown-item" href="../articles/plots.html">Which plot for which question</a></li>
     <li><a class="dropdown-item" href="../articles/univariate.html">02 · Univariate mode: comparing two groups with no input</a></li>
     <li><a class="dropdown-item" href="../articles/real_data.html">03 · Working from real data instead of a simulation</a></li>
     <li><hr class="dropdown-divider"></li>
@@ -170,12 +171,12 @@ REML estimate from the residuals around each group's own mean, which uses neithe
 <span class="r-out co"><span class="r-pr">#&gt;</span>  Feature_1         8      5 / 5     ok</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> log: empty</span>
 <span class="r-in"><span><span class="va">posterior</span><span class="op">[[</span><span class="st">"Feature_1"</span><span class="op">]</span><span class="op">]</span><span class="op">$</span><span class="va">groups</span><span class="op">[[</span><span class="st">"1"</span><span class="op">]</span><span class="op">]</span><span class="op">$</span><span class="va">muk</span></span></span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> input=23.078657872974873 input=29.057587392162532  input=31.43621850758791 </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>                 39.16308                 13.03184                 20.51336 </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> input=34.372144832741469 input=38.159507338423282 input=38.491845456883311 </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>                 39.12293                 11.19847                 44.32402 </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> input=47.396675427444279 input=49.986970273312181 </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>                 28.98373                 34.74864 </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> input=8.5168836172670126 input=15.109774598386139  input=18.13645379152149 </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>                 13.33806                 30.39555                 26.07461 </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> input=25.586017163004726 input=37.170121166855097 input=46.614510612562299 </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>                 47.07646                 45.75673                 21.32082 </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>  input=46.66111976839602 input=47.364999516867101 </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>                 12.76965                 44.84068 </span>
 <span class="r-in"><span><span class="va">posterior</span><span class="op">$</span><span class="va">log</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> [1] Feature Block   type    message</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> &lt;0 rows&gt; (or 0-length row.names)</span>
@@ -186,55 +187,55 @@ REML estimate from the residuals around each group's own mean, which uses neithe
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> -- Group 1 (8 position(s), 5 replicate(s)) --</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> Posterior mean:</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> Input=23.08 Input=29.06 Input=31.44 Input=34.37 Input=38.16 Input=38.49 </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>      39.163      13.032      20.513      39.123      11.198      44.324 </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>  Input=47.4 Input=49.99 </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>      28.984      34.749 </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> Input=8.517 Input=15.11 Input=18.14 Input=25.59 Input=37.17 Input=46.61 </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>      13.338      30.396      26.075      47.076      45.757      21.321 </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> Input=46.66 Input=47.36 </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>      12.770      44.841 </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> Posterior covariance:</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>             Input=23.08 Input=29.06 Input=31.44 Input=34.37 Input=38.16</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> Input=23.08       0.167       0.000       0.000       0.000       0.000</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> Input=29.06       0.000       0.167       0.010       0.000       0.000</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> Input=31.44       0.000       0.010       0.167       0.002       0.000</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> Input=34.37       0.000       0.000       0.002       0.167       0.000</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> Input=38.16       0.000       0.000       0.000       0.000       0.167</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> Input=38.49       0.000       0.000       0.000       0.000       0.158</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> Input=47.4        0.000       0.000       0.000       0.000       0.000</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> Input=49.99       0.000       0.000       0.000       0.000       0.000</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>             Input=38.49 Input=47.4 Input=49.99</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> Input=23.08       0.000      0.000       0.000</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> Input=29.06       0.000      0.000       0.000</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> Input=31.44       0.000      0.000       0.000</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> Input=34.37       0.000      0.000       0.000</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> Input=38.16       0.158      0.000       0.000</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> Input=38.49       0.167      0.000       0.000</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> Input=47.4        0.000      0.167       0.006</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> Input=49.99       0.000      0.006       0.167</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>             Input=8.517 Input=15.11 Input=18.14 Input=25.59 Input=37.17</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> Input=8.517       0.167       0.000       0.000       0.000       0.000</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> Input=15.11       0.000       0.167       0.002       0.000       0.000</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> Input=18.14       0.000       0.002       0.167       0.000       0.000</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> Input=25.59       0.000       0.000       0.000       0.167       0.000</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> Input=37.17       0.000       0.000       0.000       0.000       0.167</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> Input=46.61       0.000       0.000       0.000       0.000       0.000</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> Input=46.66       0.000       0.000       0.000       0.000       0.000</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> Input=47.36       0.000       0.000       0.000       0.000       0.000</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>             Input=46.61 Input=46.66 Input=47.36</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> Input=8.517       0.000       0.000       0.000</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> Input=15.11       0.000       0.000       0.000</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> Input=18.14       0.000       0.000       0.000</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> Input=25.59       0.000       0.000       0.000</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> Input=37.17       0.000       0.000       0.000</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> Input=46.61       0.167       0.166       0.126</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> Input=46.66       0.166       0.167       0.130</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> Input=47.36       0.126       0.130       0.167</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> -- Group 2 (8 position(s), 5 replicate(s)) --</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> Posterior mean:</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> Input=23.08 Input=29.06 Input=31.44 Input=34.37 Input=38.16 Input=38.49 </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>      40.367      14.738      22.016      42.038      14.579      48.205 </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>  Input=47.4 Input=49.99 </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>      31.516      37.062 </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> Input=8.517 Input=15.11 Input=18.14 Input=25.59 Input=37.17 Input=46.61 </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>      14.804      32.748      28.020      50.278      47.611      23.765 </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> Input=46.66 Input=47.36 </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>      14.939      47.222 </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> Posterior covariance:</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>             Input=23.08 Input=29.06 Input=31.44 Input=34.37 Input=38.16</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> Input=23.08       0.167       0.000       0.000       0.000       0.000</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> Input=29.06       0.000       0.167       0.010       0.000       0.000</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> Input=31.44       0.000       0.010       0.167       0.002       0.000</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> Input=34.37       0.000       0.000       0.002       0.167       0.000</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> Input=38.16       0.000       0.000       0.000       0.000       0.167</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> Input=38.49       0.000       0.000       0.000       0.000       0.158</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> Input=47.4        0.000       0.000       0.000       0.000       0.000</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> Input=49.99       0.000       0.000       0.000       0.000       0.000</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>             Input=38.49 Input=47.4 Input=49.99</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> Input=23.08       0.000      0.000       0.000</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> Input=29.06       0.000      0.000       0.000</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> Input=31.44       0.000      0.000       0.000</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> Input=34.37       0.000      0.000       0.000</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> Input=38.16       0.158      0.000       0.000</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> Input=38.49       0.167      0.000       0.000</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> Input=47.4        0.000      0.167       0.006</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> Input=49.99       0.000      0.006       0.167</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>             Input=8.517 Input=15.11 Input=18.14 Input=25.59 Input=37.17</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> Input=8.517       0.167       0.000       0.000       0.000       0.000</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> Input=15.11       0.000       0.167       0.002       0.000       0.000</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> Input=18.14       0.000       0.002       0.167       0.000       0.000</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> Input=25.59       0.000       0.000       0.000       0.167       0.000</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> Input=37.17       0.000       0.000       0.000       0.000       0.167</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> Input=46.61       0.000       0.000       0.000       0.000       0.000</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> Input=46.66       0.000       0.000       0.000       0.000       0.000</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> Input=47.36       0.000       0.000       0.000       0.000       0.000</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>             Input=46.61 Input=46.66 Input=47.36</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> Input=8.517       0.000       0.000       0.000</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> Input=15.11       0.000       0.000       0.000</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> Input=18.14       0.000       0.000       0.000</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> Input=25.59       0.000       0.000       0.000</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> Input=37.17       0.000       0.000       0.000</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> Input=46.61       0.167       0.166       0.126</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> Input=46.66       0.166       0.167       0.130</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> Input=47.36       0.126       0.130       0.167</span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co"># Univariate mode (a single position): no input column, no kernel needed --</span></span></span>
 <span class="r-in"><span><span class="co"># a warning is issued and the noise variance is estimated in closed form:</span></span></span>

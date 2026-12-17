@@ -83,17 +83,19 @@
 
 ## Plots
 
-- [`plot_distrib()`](https://terenceviellard.github.io/BayesOmics/reference/plot_distrib.md)
-  : Plot the posterior distribution(s) of the difference of means
-- [`plot_distrib_each_pair()`](https://terenceviellard.github.io/BayesOmics/reference/plot_distrib_each_pair.md)
-  : Plot each pairwise group comparison separately
-- [`plot_group_overlap_heatmap()`](https://terenceviellard.github.io/BayesOmics/reference/plot_group_overlap_heatmap.md)
-  : Plot a heatmap of pairwise group overlap coefficients
+- [`plot_trajectory()`](https://terenceviellard.github.io/BayesOmics/reference/plot_trajectory.md)
+  : Plot the posterior mean of every group
+- [`plot_univariate_comparison()`](https://terenceviellard.github.io/BayesOmics/reference/plot_univariate_comparison.md)
+  : Compare two groups position by position
+- [`plot_data()`](https://terenceviellard.github.io/BayesOmics/reference/plot_data.md)
+  : Plot the observations before any model
+- [`plot_scores()`](https://terenceviellard.github.io/BayesOmics/reference/plot_scores.md)
+  : Plot the distribution of the group differences over all Features
+- [`plot_covariance()`](https://terenceviellard.github.io/BayesOmics/reference/plot_covariance.md)
+  : Plot the covariance between positions given by the kernel
+- [`plot_group_diff()`](https://terenceviellard.github.io/BayesOmics/reference/plot_group_diff.md)
+  : Plot the distance between every pair of groups
 - [`plot_multi_diff()`](https://terenceviellard.github.io/BayesOmics/reference/plot_multi_diff.md)
-  : Plot a multivariate summary of group differences
-- [`plot_posterior_mean()`](https://terenceviellard.github.io/BayesOmics/reference/plot_posterior_mean.md)
-  : Plot the posterior mean as a function of the input
+  : Plot the number of positions where a group is above another
 - [`plot_posterior_overlap()`](https://terenceviellard.github.io/BayesOmics/reference/plot_posterior_overlap.md)
-  : Plot overlaid posterior distributions and their overlap
-- [`print(`*`<bayesomics_plots>`*`)`](https://terenceviellard.github.io/BayesOmics/reference/print.bayesomics_plots.md)
-  : Print a set of BayesOmics plots
+  : Plot the posterior distributions of the groups at one position
