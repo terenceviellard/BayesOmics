@@ -31,36 +31,52 @@ sample_posterior <- function(results, n = 500) {
   }
   if (inherits(results, "bayesomics_posterior_set")) {
     if (!length(results)) stop("'results' has no posterior (every Feature failed): see results$log.", call. = FALSE)
-    out <- do.call(rbind, unname(lapply(unclass(results), sample_posterior, n = n)))
-    rownames(out) <- NULL
-    return(out)
+    return(draws_table(unname(unclass(results)), n))
   }
-  pos    <- results$positions
-  inputs <- position_inputs(pos)
-  user   <- vapply(inputs, function(i) results$columns[[i]], character(1))
-  has_block <- "block" %in% names(pos)
+  draws_table(list(results), n)
+}
 
-  one_group <- function(g) {
-    entry <- results$groups[[g]]
-    mat   <- mvtnorm::rmvnorm(n = n, mean = entry$muk, sigma = get_sigmak(entry, results$kernels))
-    idx   <- match(names(entry$muk), pos$.id)
-    d     <- length(idx)
-    out   <- data.frame(Group = rep(g, n * d), stringsAsFactors = FALSE)
-    if (has_block) out <- cbind(stats::setNames(data.frame(rep(pos$block[idx], each = n), stringsAsFactors = FALSE),
-                                                results$columns[["block"]]), out)
-    for (k in seq_along(inputs)) out[[user[k]]] <- rep(pos[[inputs[k]]][idx], each = n)
-    out$Iter <- rep(seq_len(n), times = d)
-    out$Draw <- as.vector(mat)
-    out
+#' @noRd
+#' @details The `n` draws of one group, position after position (in the order of
+#'   `names(entry$muk)`). With a single position this is `mvtnorm::rmvnorm()` without the
+#'   decomposition of a 1 x 1 matrix: same random numbers, same values.
+draw_group <- function(entry, kernels, n) {
+  sigma <- get_sigmak(entry, kernels)
+  if (length(entry$muk) == 1L) return(stats::rnorm(n) * sqrt(max(sigma[1L], 0)) + unname(entry$muk))
+  as.vector(mvtnorm::rmvnorm(n = n, mean = entry$muk, sigma = sigma))
+}
+
+#' @noRd
+#' @details Draws every group of every posterior of `posts`, then builds the table of draws
+#'   once, column by column.
+draws_table <- function(posts, n) {
+  first  <- posts[[1L]]
+  inputs <- position_inputs(first$positions)
+  has_block <- "block" %in% names(first$positions)
+
+  # One element per posterior: its draws, and the group and position of each block of `n` draws.
+  parts <- lapply(posts, function(p) {
+    draws <- lapply(p$groups, draw_group, kernels = p$kernels, n = n)
+    idx <- lapply(p$groups, function(entry) match(names(entry$muk), p$positions$.id))
+    i <- unlist(idx, use.names = FALSE)
+    list(draws = unlist(draws, use.names = FALSE), group = rep(names(p$groups), lengths(idx)),
+         block = if (has_block) p$positions$block[i],
+         inputs = lapply(stats::setNames(inputs, inputs), function(k) p$positions[[k]][i]))
+  })
+  gather <- function(get) unlist(lapply(parts, get), use.names = FALSE)
+  n_pos <- vapply(parts, function(x) length(x$group), integer(1))
+
+  cols <- list()
+  if (!is.null(first$feature)) {
+    name <- if (!is.null(first$columns[["feature"]])) first$columns[["feature"]] else "Feature"
+    cols[[name]] <- rep(vapply(posts, function(p) p$feature, character(1)), n_pos * n)
   }
-  out <- do.call(rbind, lapply(names(results$groups), one_group))
-  if (!is.null(results$feature)) {
-    feature_name <- if (!is.null(results$columns[["feature"]])) results$columns[["feature"]] else "Feature"
-    out <- cbind(stats::setNames(data.frame(rep(results$feature, nrow(out)), stringsAsFactors = FALSE),
-                                 feature_name), out)
-  }
-  rownames(out) <- NULL
-  out
+  if (has_block) cols[[first$columns[["block"]]]] <- rep(as.character(gather(function(x) x$block)), each = n)
+  cols$Group <- rep(gather(function(x) x$group), each = n)
+  for (k in inputs) cols[[first$columns[[k]]]] <- rep(gather(function(x) x$inputs[[k]]), each = n)
+  cols$Iter <- rep(seq_len(n), times = sum(n_pos))
+  cols$Draw <- gather(function(x) x$draws)
+  list2DF(cols)
 }
 
 ## ===========================================================================
