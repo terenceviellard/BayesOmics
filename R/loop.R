@@ -95,7 +95,8 @@ empty_log <- function() {
 #' @noRd
 #' @details Runs `fn(note)` for one Feature (`NULL` when the data has none). Errors and
 #'   warnings are recorded and what `note(type, message, block)` is given too; an error gives
-#'   a `NULL` result. Returns `list(result, log)`.
+#'   a `NULL` result. Returns `list(result, feature, types, messages, blocks)`: the raw records,
+#'   turned into a log by `build_log()` once all the Features are done.
 run_logged <- function(feature, fn) {
   types <- character(0); messages <- character(0); blocks <- character(0)
   note <- function(type, message, block = NA_character_) {
@@ -113,22 +114,29 @@ run_logged <- function(feature, fn) {
       invokeRestart("muffleWarning")
     }
   )
-  list(result = result, log = build_log(feature, types, messages, blocks))
+  list(result = result, feature = if (is.null(feature)) NA_character_ else feature,
+       types = types, messages = messages, blocks = blocks)
 }
 
 #' @noRd
-#' @details Builds the log of one Feature in one go. A message that repeats (for instance the
+#' @details Builds the log of all the outputs of `run_logged()` at once (one data frame in
+#'   all, not one per Feature). A message that repeats within a Feature (for instance the
 #'   jitter warning, raised at many steps of the optimiser) is kept once, with the number of
 #'   times it occurred; two messages are the same when they differ only by their numbers.
-build_log <- function(feature, types, messages, blocks) {
+build_log <- function(outs) {
+  field <- function(what) unlist(lapply(outs, `[[`, what), use.names = FALSE)
+  types <- field("types")
   if (!length(types)) return(empty_log())
-  key   <- paste(types, blocks, gsub("[0-9.eE+-]+", "#", messages), sep = "\r")
+  messages <- field("messages")
+  blocks   <- field("blocks")
+  feature  <- rep(field("feature"), vapply(outs, function(o) length(o$types), integer(1)))
+  key   <- paste(feature, types, blocks, gsub("[0-9.eE+-]+", "#", messages), sep = "\r")
   first <- !duplicated(key)
-  count <- as.integer(table(factor(key, levels = unique(key))))
+  count <- tabulate(match(key, key[first]), nbins = sum(first))
   msg   <- messages[first]
   msg[count > 1] <- paste0(msg[count > 1], " [", count[count > 1], " times]")
-  data.frame(Feature = if (is.null(feature)) NA_character_ else feature, Block = blocks[first],
-             type = types[first], message = msg, stringsAsFactors = FALSE)
+  data.frame(Feature = feature[first], Block = blocks[first], type = types[first], message = msg,
+             stringsAsFactors = FALSE)
 }
 
 #' @noRd
@@ -153,7 +161,7 @@ run_cells <- function(cells, fn) {
   outs <- lapply(names(cells), function(f) run_logged(f, function(note) fn(cells[[f]], f, note)))
   results <- lapply(outs, `[[`, "result")
   names(results) <- names(cells)
-  list(results = results, log = do.call(rbind, c(list(empty_log()), lapply(outs, `[[`, "log"))))
+  list(results = results, log = build_log(outs))
 }
 
 #' @noRd
@@ -310,12 +318,13 @@ posterior_blocks <- function(data, kern, mu_0, lambda_0, pooled, df_warn, reml, 
   out <- run_logged(NULL, function(note) {
     posterior_cell(data, NULL, note, kern, mu_0, lambda_0, pooled, df_warn, reml, incomplete)
   })
+  log <- build_log(list(out))
   if (is.null(out$result)) {
-    msg <- out$log$message[out$log$type == "error"]
+    msg <- log$message[log$type == "error"]
     stop("Every Block failed. First error: ", msg[1], call. = FALSE)
   }
   res <- out$result
-  res$log <- out$log
+  res$log <- log
   res
 }
 
@@ -445,12 +454,13 @@ fit_blocks <- function(data, kern, mu_0, lambda_0, reml, pooled, pen_diag, verbo
     fit_cell(data, NULL, note, kern, mu_0, lambda_0, reml, pooled, pen_diag, verbose, max_iter,
              factr, pgtol, track_trace, df_warn, incomplete)
   })
+  log <- build_log(list(out))
   if (is.null(out$result)) {
-    msg <- out$log$message[out$log$type == "error"]
+    msg <- log$message[log$type == "error"]
     stop("Every Block failed. First error: ", msg[1], call. = FALSE)
   }
   res <- unclass(out$result)
-  structure(res, class = "bayesomics_block_kernels", log = out$log,
+  structure(res, class = "bayesomics_block_kernels", log = log,
             table = fit_table(list(out$result)))
 }
 
@@ -588,22 +598,20 @@ over_features <- function(cells, fn, class, missing = character(0), metric_label
   out <- lapply(names(cells), function(f) run_logged(f, function(note) fn(cells[[f]])))
   res <- lapply(out, `[[`, "result")
   names(res) <- names(cells)
-  lg <- do.call(rbind, c(list(empty_log()), lapply(out, `[[`, "log")))
+  lg <- build_log(out)
   ok <- !vapply(res, is.null, logical(1))
   res <- res[ok]
   if (length(res) && all(vapply(res, is.matrix, logical(1)))) {
     groups <- unique(unlist(lapply(res, rownames)))
-    skipped <- list()
-    for (f in names(res)) {
-      absent <- setdiff(groups, rownames(res[[f]]))
-      for (g in absent) {
-        skipped[[length(skipped) + 1]] <- data.frame(
-          Feature = f, Block = NA_character_, type = "skipped", stringsAsFactors = FALSE,
-          message = sprintf("group '%s' is absent from this Feature: its pairs are not compared", g))
-      }
-      res[[f]] <- fill_groups(res[[f]], groups)
+    absent <- lapply(res, function(m) setdiff(groups, rownames(m)))
+    res <- lapply(res, fill_groups, groups = groups)
+    g <- unlist(absent, use.names = FALSE)
+    if (length(g)) {
+      lg <- rbind(lg, data.frame(
+        Feature = rep(names(absent), lengths(absent)), Block = NA_character_, type = "skipped",
+        message = sprintf("group '%s' is absent from this Feature: its pairs are not compared", g),
+        stringsAsFactors = FALSE))
     }
-    lg <- do.call(rbind, c(list(lg), skipped))
   }
   if (length(missing)) {
     lg <- rbind(lg, data.frame(Feature = missing, Block = NA_character_, type = "skipped",
