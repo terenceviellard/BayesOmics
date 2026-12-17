@@ -58,22 +58,23 @@ test_that("compute_group_diff_samples checks the metric before the Feature loop"
 })
 
 test_that("repeated log messages are kept once, with their number", {
-  lg <- run_logged("f", function(note) {
+  lg <- build_log(list(run_logged("f", function(note) {
     for (i in 1:50) note("warning", paste0("jitter of ", i * 1e-5, " needed"))
     note("warning", "something else")
     note("error", "boom", "blk")
     1
-  })$log
+  })))
   expect_equal(nrow(lg), 3)
   expect_equal(lg$message[1], "jitter of 1e-05 needed [50 times]")
   expect_identical(lg$type, c("warning", "warning", "error"))
   expect_identical(lg$Block[3], "blk")
   expect_identical(lg$Feature, rep("f", 3))
-  expect_equal(nrow(run_logged("f", function(note) 1)$log), 0)
+  expect_equal(nrow(build_log(list(run_logged("f", function(note) 1)))), 0)
   # warnings raised by the code itself go through the same path
   r <- run_logged("g", function(note) { for (i in 1:20) warning(paste("w", i)); 2 })
-  expect_equal(nrow(r$log), 1)
-  expect_match(r$log$message, "\\[20 times\\]")
+  log <- build_log(list(r))
+  expect_equal(nrow(log), 1)
+  expect_match(log$message, "\\[20 times\\]")
   expect_equal(r$result, 2)
 })
 

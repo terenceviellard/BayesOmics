@@ -203,6 +203,8 @@ posterior_mean_core <- function(prep, kern = NULL, mu_0 = NULL, lambda_0 = 1, po
 posterior_mean <- function(data, kern = NULL, mu_0 = NULL, lambda_0 = 1, pooled = TRUE,
                            df_warn = 8, reml = FALSE, incomplete = c("error", "drop")) {
   incomplete <- match.arg(incomplete)
+  fast <- posterior_univariate(data, kern, mu_0, lambda_0, pooled, df_warn, reml, incomplete)
+  if (!is.null(fast)) return(fast)
   cells <- split_by_feature(data)
   if (!is.null(cells)) {
     return(posterior_by_feature(cells, count_cells(data), kern, mu_0, lambda_0, pooled, df_warn,

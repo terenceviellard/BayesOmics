@@ -86,10 +86,12 @@ prepare_data <- function(data, incomplete = c("error", "drop")) {
   feature <- single("feature")
   block   <- single("block")
   for (v in c("group", "sample")) x[[v]] <- as.character(x[[v]])
+  if (!all(nzchar(x$group))) {
+    stop("Empty names in: ", cols[["group"]], ". Name those groups or remove the rows.", call. = FALSE)
+  }
 
   if (!length(inputs)) {
-    warning("No input column ('Input' or 'Input_<name>') found: univariate mode, ",
-            "each group is treated as a single position.", call. = FALSE)
+    warning(univariate_message(), call. = FALSE)
   }
   x$.id <- if (!length(inputs)) {
     rep("constant", nrow(x))
@@ -140,6 +142,12 @@ prepare_data <- function(data, incomplete = c("error", "drop")) {
   rownames(positions) <- NULL
   list(data = x[c("group", "sample", "output", ".id")], positions = positions, columns = cols,
        feature = feature, block = block, dropped = dropped)
+}
+
+#' @noRd
+univariate_message <- function() {
+  paste0("No input column ('Input' or 'Input_<name>') found: univariate mode, ",
+         "each group is treated as a single position.")
 }
 
 ## Natural sort: compares the final numeric suffix as a NUMBER rather than character by
