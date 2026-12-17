@@ -13,38 +13,53 @@ Click a figure to open the article where it is built and explained.
 <div class="row g-3">
 
 <div class="col-md-6">
-<a href="basic_pipeline.html"><img class="img-fluid" src="figures/gallery_replicates.png" alt="Replicate curves of two groups"></a>
-<p><strong>Replicates by group</strong><br>Raw data, one line per replicate. <a href="basic_pipeline.html">Basic pipeline</a></p>
+<a href="basic_pipeline.html"><img class="img-fluid" src="figures/gallery_replicates.png" alt="Observations of two groups"></a>
+<p><strong>Observations</strong><br>Replicates and their mean, <code>plot_data()</code>. <a href="basic_pipeline.html">Article</a></p>
 </div>
 
 <div class="col-md-6">
-<a href="basic_pipeline.html"><img class="img-fluid" src="figures/gallery_overlap.png" alt="Overlap of two posterior densities for one feature"></a>
-<p><strong>Posterior overlap, one feature</strong><br>The shaded area is the OVL. <a href="basic_pipeline.html">Basic pipeline</a></p>
+<a href="basic_pipeline.html"><img class="img-fluid" src="figures/gallery_trajectory.png" alt="Posterior mean of two groups with 95% bands"></a>
+<p><strong>Posterior trajectory</strong><br>Mean and band, <code>plot_trajectory()</code>. <a href="basic_pipeline.html">Article</a></p>
 </div>
 
 <div class="col-md-6">
-<a href="basic_pipeline.html"><img class="img-fluid" src="figures/gallery_multi_diff.png" alt="Distribution of the number of features where group 1 exceeds group 2, with posterior means"></a>
-<p><strong>How many features differ?</strong><br>Two-group summary with posterior means. <a href="basic_pipeline.html">Basic pipeline</a></p>
+<a href="basic_pipeline.html"><img class="img-fluid" src="figures/gallery_comparison.png" alt="Overlap at every position with a threshold"></a>
+<p><strong>Position by position</strong><br><code>plot_univariate_comparison()</code>. <a href="basic_pipeline.html">Article</a></p>
 </div>
 
 <div class="col-md-6">
-<a href="multi_group.html"><img class="img-fluid" src="figures/gallery_multigroup_heatmap.png" alt="Pairwise overlap heatmap for four groups"></a>
-<p><strong>Four groups at a glance</strong><br>Pairwise overlap heatmap. <a href="multi_group.html">More than two groups</a></p>
+<a href="basic_pipeline.html"><img class="img-fluid" src="figures/gallery_overlap.png" alt="Two posterior densities at one position"></a>
+<p><strong>One position</strong><br><code>plot_posterior_overlap()</code>. <a href="basic_pipeline.html">Article</a></p>
 </div>
 
 <div class="col-md-6">
-<a href="real_data.html"><img class="img-fluid" src="figures/gallery_real_data.png" alt="Individual chick growth curves by diet"></a>
-<p><strong>Real data</strong><br>Chick growth by diet, reshaped into the long format. <a href="real_data.html">Real data</a></p>
+<a href="basic_pipeline.html"><img class="img-fluid" src="figures/gallery_multi_diff.png" alt="Distribution of the number of positions where one group is above"></a>
+<p><strong>How many positions differ?</strong><br><code>plot_multi_diff()</code>. <a href="basic_pipeline.html">Article</a></p>
 </div>
 
 <div class="col-md-6">
-<a href="multi_dim_input.html"><img class="img-fluid" src="figures/gallery_kronecker.png" alt="Kronecker product of two one-dimensional kernel matrices"></a>
-<p><strong>A 2D kernel as a Kronecker product</strong><br>Why multi-dimensional inputs need no new code. <a href="multi_dim_input.html">Multi-dimensional input</a></p>
+<a href="multi_group.html"><img class="img-fluid" src="figures/gallery_multigroup_heatmap.png" alt="Distance matrix of four groups"></a>
+<p><strong>Four groups at a glance</strong><br><code>plot_group_diff()</code>. <a href="multi_group.html">Article</a></p>
+</div>
+
+<div class="col-md-6">
+<a href="interpret_scores.html"><img class="img-fluid" src="figures/gallery_scores.png" alt="Histogram of the scores of many Features"></a>
+<p><strong>Scores over many Features</strong><br><code>plot_scores()</code>. <a href="interpret_scores.html">Article</a></p>
+</div>
+
+<div class="col-md-6">
+<a href="real_data.html"><img class="img-fluid" src="figures/gallery_real_data.png" alt="Chick weights by diet"></a>
+<p><strong>Real data</strong><br>Chick growth by diet. <a href="real_data.html">Article</a></p>
+</div>
+
+<div class="col-md-6">
+<a href="multi_dim_input.html"><img class="img-fluid" src="figures/gallery_kronecker.png" alt="Covariance matrix with two inputs"></a>
+<p><strong>Two inputs</strong><br>The kernel matrix, <code>plot_covariance()</code>. <a href="multi_dim_input.html">Article</a></p>
 </div>
 
 <div class="col-md-6">
 <a href="covariance_structures.html"><img class="img-fluid" src="figures/gallery_block_sparsity.png" alt="Block-diagonal covariance matrix"></a>
-<p><strong>Block-diagonal covariance</strong><br>What splitting into blocks gives up, and gains. <a href="covariance_structures.html">Several covariance structures</a></p>
+<p><strong>Block-diagonal covariance</strong><br>What splitting into blocks gives up. <a href="covariance_structures.html">Article</a></p>
 </div>
 
 </div>

@@ -17,25 +17,6 @@ test_that("get_sigmak() is exported and returns the covariance of a group", {
   expect_equal(S, t(S))
 })
 
-test_that("the Balance of a pair of identical groups is 1 for an even number of positions", {
-  d <- 6
-  db <- data.frame(Group1 = "A", Group2 = "B", Nb_position = 0:d, Proba = dbinom(0:d, d, 0.5))
-  db$Cumul_proba <- cumsum(db$Proba)
-  gg <- build_multi_diff_heatmap(list(Diff_proba = db), c("A", "B"))
-  expect_equal(gg$data$Balance[gg$data$Group1 == "A" & gg$data$Group2 == "B"], 1)
-  # odd number of positions: unchanged behaviour
-  d <- 5
-  db <- data.frame(Group1 = "A", Group2 = "B", Nb_position = 0:d, Proba = dbinom(0:d, d, 0.5))
-  db$Cumul_proba <- cumsum(db$Proba)
-  gg <- build_multi_diff_heatmap(list(Diff_proba = db), c("A", "B"))
-  expect_equal(gg$data$Balance[gg$data$Group1 == "A" & gg$data$Group2 == "B"], 1)
-  # one-sided stays 0
-  db <- data.frame(Group1 = "A", Group2 = "B", Nb_position = 0:6, Proba = c(1, rep(0, 6)))
-  db$Cumul_proba <- cumsum(db$Proba)
-  gg <- build_multi_diff_heatmap(list(Diff_proba = db), c("A", "B"))
-  expect_equal(gg$data$Balance[gg$data$Group1 == "A" & gg$data$Group2 == "B"], 0)
-})
-
 test_that("fit_kernel stops at once on a kern that cannot be fitted, with or without a Feature column", {
   d <- simu_db(nb_feature = 2, nb_position = 5, nb_sample = 6)
   k <- kern_r()

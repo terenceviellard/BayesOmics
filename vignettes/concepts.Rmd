@@ -84,6 +84,12 @@ jointly; the normalised Wasserstein stays readable.
 See [Interpreting scores](interpret_scores.html) and
 [More than two groups](multi_group.html).
 
+## Looking at the results
+
+Every plot function takes the result of `posterior_mean()`, except `plot_data()`,
+which shows the observations before any model. See
+[Which plot for which question](plots.html).
+
 ## Several Features: results indexed by Feature
 
 With a `Feature` column, `fit_kernel()`, `posterior_mean()` and the comparisons

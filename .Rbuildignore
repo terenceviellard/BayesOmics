@@ -14,7 +14,6 @@
 ^\.claude$
 ^CITATION\.cff$
 ^\.github$
-^Proteo_Data$
 ^benchmark$
 ^Rplots\.pdf$
 ^[^/]*\.(png|csv|log)$

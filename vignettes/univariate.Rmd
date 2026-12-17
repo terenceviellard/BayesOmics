@@ -34,8 +34,7 @@ head(data)
 ```
 
 ```{r}
-ggplot(data, aes(Group, Output, color = Group)) +
-  geom_jitter(width = 0.1, size = 2)
+plot_data(data)
 ```
 
 ## Fit and compare
@@ -55,11 +54,10 @@ indexed by Feature because the simulated data have a `Feature` column.
 ## Visualize the difference
 
 With a single position per group, `plot_posterior_overlap()` shows both
-groups' posterior densities, with the region of overlap shaded:
+groups' posterior densities, with their overlap in the subtitle:
 
 ```{r}
-samples <- sample_posterior(posterior, n = 2000)
-plot_posterior_overlap(samples, group1 = "Control", group2 = "Treatment")
+plot_posterior_overlap(posterior)
 ```
 
 ## Takeaways
