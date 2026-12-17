@@ -80,6 +80,9 @@ reference:
     contents:
       - plot_trajectory
       - plot_univariate_comparison
+      - plot_data
+      - plot_scores
+      - plot_covariance
       - plot_group_diff
       - plot_distrib
       - plot_distrib_each_pair
