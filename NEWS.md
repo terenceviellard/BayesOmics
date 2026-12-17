@@ -38,12 +38,15 @@ kept in the branch `old`.
 
 ## Plots
 
-* Plots take the table of draws and select what to show with `position =`
-  (an input value, a label such as `"Input=80"`, or a named list) and
-  `feature =` (needed only with several Features).
-* Multi-group plots (`plot_distrib()` with more than two groups,
-  `plot_multi_diff()`) return `bayesomics_plots` objects, printed one under
-  the other.
-
-
-
+* Every plot takes the result of `posterior_mean()`, except `plot_data()`, which
+  takes the data: `plot_data()`, `plot_trajectory()`,
+  `plot_univariate_comparison()`, `plot_posterior_overlap()`,
+  `plot_multi_diff()`, `plot_group_diff()`, `plot_scores()` and
+  `plot_covariance()`. See the article "Which plot for which question".
+* Each returns one `ggplot`, with a common colour charter; a group keeps its
+  colour from one plot to the next.
+* `plot_multi_diff()` shows the distribution of the number of positions where
+  the second group of a pair is above the first.
+* Removed, without alias: `plot_distrib()`, `plot_distrib_each_pair()`,
+  `plot_posterior_mean()` and `plot_group_overlap_heatmap()`. `gridExtra` is no
+  longer a dependency.

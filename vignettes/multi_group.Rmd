@@ -49,12 +49,11 @@ posterior <- posterior_mean(data, fit)
 ```
 
 ```{r}
-ggplot(data, aes(Input, Output, color = Group, group = interaction(Group, Sample))) +
-  geom_line(alpha = 0.4) +
-  geom_point(size = 1)
+plot_data(data)
+plot_trajectory(posterior)
 ```
 
-`Dose1` and `Dose2` visually overlap across most of the region, while
+`Dose1` and `Dose2` largely overlap across most of the region, while
 `Control` and `Dose3` sit clearly apart -- the same pattern the pairwise
 matrix below quantifies.
 
@@ -79,6 +78,15 @@ way round:
 ```{r}
 plot_group_diff(posterior)
 plot_group_diff(posterior, position = 80)
+```
+
+## Position by position
+
+With more than two groups, say which pairs to compare:
+
+```{r}
+plot_univariate_comparison(posterior, pairs = list(c("Control", "Dose1"), c("Control", "Dose3")),
+                           threshold = 0.2)
 ```
 
 ## How many positions differ, pair by pair

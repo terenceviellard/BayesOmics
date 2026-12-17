@@ -343,14 +343,6 @@ test_that("compute_group_diff_samples by Feature: matrices named by Feature; gro
   expect_match(ds$log$message, "group '3' is absent")
 })
 
-test_that("plots take one Feature of a set's draws with feature =", {
-  post <- posterior_mean(feats(nb_group = 3), kern_f())
-  set.seed(9); dr <- sample_posterior(post, 50)
-  expect_error(plot_distrib(dr), "several Features")
-  expect_s3_class(plot_distrib(dr, feature = "Feature_2"), "bayesomics_plots")
-  expect_s3_class(plot_posterior_mean(dr, feature = "Feature_3"), "ggplot")
-})
-
 test_that("the whole pipeline on several Features and Blocks: fit, posterior, draws, comparisons", {
   d <- blocked_for_loop()
   fit <- fit_kernel(d, kern_f())
@@ -362,4 +354,3 @@ test_that("the whole pipeline on several Features and Blocks: fit, posterior, dr
   md <- compute_multi_diff(dr)
   expect_equal(md[["Feature_1"]]$Diff_proba$Nb_position, 0:5)
 })
-

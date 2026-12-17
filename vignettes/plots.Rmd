@@ -1,0 +1,86 @@
+---
+title: "Which plot for which question"
+description: "The nine plots of the package, what each one answers and what it takes."
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Which plot for which question}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", fig.width = 6, fig.height = 3.8)
+```
+
+```{r setup, message = FALSE, warning = FALSE}
+library(keRnel)
+library(BayesOmics)
+```
+
+| Question | Function |
+|---|---|
+| What do the data look like? | `plot_data()` |
+| What does the model believe about each group? | `plot_trajectory()` |
+| At which positions do two groups differ? | `plot_univariate_comparison()` |
+| How do the groups look at one position? | `plot_posterior_overlap()` |
+| How many positions go the same way? | `plot_multi_diff()` |
+| Which groups are far from each other? | `plot_group_diff()` |
+| How are the scores spread over the Features? | `plot_scores()` |
+| What does the kernel link together? | `plot_covariance()` |
+
+All of them take the result of `posterior_mean()`, except `plot_data()`, which
+takes the data. Each returns one ordinary `ggplot`, so you can add your own
+layers, labels or themes with `+`.
+
+## Common arguments
+
+- `feature =`: the Feature to show. Without it the first one is taken, and its
+  name is in the title.
+- `groups =`: the groups to draw, at most 6 where colour identifies them.
+- `pairs =`: the pairs to compare, needed with more than two groups.
+- A group keeps its colour from one plot to the next.
+
+## Data and posterior
+
+```{r}
+set.seed(1)
+data <- simu_db_kernel(kernel = variance_kernel(variance = 10) * se_kernel(length_scale = 80),
+                       nb_position = 8, nb_group = 2, nb_sample = 8, diff_group = 3,
+                       var_sample = 3, range_input = c(0, 200), integer_input = TRUE,
+                       input_grid = TRUE)
+kern <- variance_kernel(variance = 10) * se_kernel(length_scale = 50) +
+  white_noise_kernel(noise = 3)
+posterior <- posterior_mean(data, kern)
+
+plot_data(data)
+plot_trajectory(posterior, bands = TRUE)
+```
+
+`plot_trajectory()` also takes `draws = 20`, to add posterior trajectories, and
+`data = data`, to overlay the observations.
+
+## Comparing
+
+```{r}
+plot_univariate_comparison(posterior, threshold = 0.2)
+plot_univariate_comparison(posterior, measure = "probability", threshold = 0.95)
+plot_posterior_overlap(posterior)
+plot_multi_diff(posterior)
+plot_group_diff(posterior)
+```
+
+`plot_multi_diff()` counts over all positions; `positions =` restricts it, for
+instance `positions = list(Input = data$Input[1])`.
+
+## The kernel
+
+```{r, fig.height = 4.5}
+plot_covariance(posterior)
+```
+
+The white noise of the kernel is left out: what remains is the covariance that
+links one position to another.
+
+## Related
+
+[Basic pipeline](basic_pipeline.html) -- [More than two groups](multi_group.html) -- [Interpreting scores](interpret_scores.html).

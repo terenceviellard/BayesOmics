@@ -1,3 +1,41 @@
+#' @importFrom tibble tibble
+#' @importFrom rlang .data
+NULL
+
+## Colours and theme shared by every plot_*() function. The group colours are assigned
+## in a fixed order and stay distinguishable with the common colour vision deficiencies
+## up to six groups; there is no seventh colour on purpose.
+.bo_palette <- c("#1d5c96", "#c4622d", "#2a8c6a", "#8a5aab", "#b08400", "#b0436e")
+.bo_centre <- .bo_palette[1]   # within the credible interval / first group of a pair
+.bo_tail   <- .bo_palette[2]   # outside the credible interval / second group of a pair
+.bo_line   <- "grey35"         # neutral reference line
+.bo_bar    <- "#4a5568"        # bars and histograms (no group identity)
+.bo_alert  <- "#B2182B"        # threshold line, half-of-the-positions line
+.bo_low    <- "#f7f7f5"        # light end of the distance / overlap scale
+.bo_high   <- "#27384f"        # dark end: the groups differ
+
+#' @noRd
+bo_discrete_colours <- function(n) {
+  if (n > length(.bo_palette)) {
+    stop("Cannot plot ", n, " groups: at most ", length(.bo_palette),
+         " can be told apart by colour. Keep fewer groups.", call. = FALSE)
+  }
+  .bo_palette[seq_len(n)]
+}
+
+#' @noRd
+theme_bayesomics <- function() {
+  ggplot2::theme_minimal() +
+    ggplot2::theme(
+      plot.title = ggplot2::element_text(face = "plain", size = 11, colour = "grey25"),
+      panel.grid.minor = ggplot2::element_blank(),
+      strip.text = ggplot2::element_text(face = "plain", colour = "grey25")
+    )
+}
+
+#' @noRd
+.same_number <- function(x, v) abs(x - v) <= 1e-9 * pmax(1, abs(v))
+
 ## ===========================================================================
 ## Reading the result of posterior_mean() for a plot.
 ## ===========================================================================

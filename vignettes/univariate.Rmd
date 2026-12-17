@@ -34,8 +34,7 @@ head(data)
 ```
 
 ```{r}
-ggplot(data, aes(Group, Output, color = Group)) +
-  geom_jitter(width = 0.1, size = 2)
+plot_data(data)
 ```
 
 ## Fit and compare

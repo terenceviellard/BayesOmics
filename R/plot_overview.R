@@ -140,7 +140,7 @@ plot_scores <- function(posterior, pairs = NULL, metric = NULL, threshold = NULL
     above <- tapply(tab$score > threshold, tab$pair, sum)
     p <- p + ggplot2::geom_vline(xintercept = threshold, colour = .bo_alert, linetype = 2) +
       ggplot2::labs(subtitle = paste0(if (length(above) > 1) paste0(names(above), ": "), above,
-                                      " above ", threshold, collapse = "  |  "))
+                                      " above ", signif(threshold, 3), collapse = "  |  "))
   }
   if (length(pairs) > 1) {
     p <- p + ggplot2::facet_wrap(~ pair, labeller = ggplot2::labeller(.default = wrap_name))
@@ -202,11 +202,13 @@ plot_covariance <- function(posterior, feature = NULL) {
     data.frame(i = rep(seq_len(n), n), j = rep(seq_len(n), each = n), value = as.vector(matrix_of(g)), Group = g)
   }))
 
-  shown <- thin_breaks(seq_len(n), 24)
-  labels <- if (length(inputs)) as.character(pos[[inputs[1]]]) else if ("block" %in% names(pos)) pos$block else pos$label
+  shown <- thin_breaks(seq_len(n), 14)
+  labels <- if (length(inputs)) as.character(signif(pos[[inputs[1]]], 3)) else if ("block" %in% names(pos)) pos$block else pos$label
   axis <- if (length(inputs)) one$columns[[inputs[1]]]
   if (length(inputs) == 2) axis <- paste0(axis, ", by ", one$columns[[inputs[2]]])
-  separators <- c(if ("block" %in% names(pos)) "block", inputs[-1])
+  ## A line between the values of the second input only makes sense on a grid.
+  gridded <- length(inputs) == 2 && is_grid(pos[[inputs[1]]], pos[[inputs[2]]])
+  separators <- c(if ("block" %in% names(pos)) "block", if (gridded) inputs[2])
   cuts <- if (length(separators)) {
     key <- do.call(paste, c(unname(pos[separators]), sep = "\r"))
     which(key[-1] != key[-n]) + 0.5
@@ -223,7 +225,8 @@ plot_covariance <- function(posterior, feature = NULL) {
     p <- p + ggplot2::geom_vline(xintercept = cuts, colour = "white", linewidth = 0.6) +
       ggplot2::geom_hline(yintercept = cuts, colour = "white", linewidth = 0.6)
   }
-  if (n <= 15) {
+  ## Values are written only while the cells stay large enough to hold them.
+  if (n * length(groups) <= 16) {
     middle <- mean(range(tab$value))
     tab$text <- ifelse(tab$value < middle, "white", "black")
     p <- p + ggplot2::geom_text(ggplot2::aes(label = sprintf("%.1f", .data$value), colour = .data$text),

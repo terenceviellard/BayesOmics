@@ -20,7 +20,7 @@ plot_trajectory(
 
 \item{groups}{The groups to plot (at most 6). By default all of them.}
 
-\item{bands}{Add the pointwise 95\\% credible band (one input only).}
+\item{bands}{Add the pointwise 95\% credible band (one input only).}
 
 \item{draws}{Number of posterior trajectories to add (one input only). Default 0.}
 
@@ -32,7 +32,7 @@ A \code{ggplot}.
 }
 \description{
 With one input, one line per group along the input; with two inputs, one map per group on a
-shared colour scale; without input, one point and its 95\\% interval per group. Positions of
+shared colour scale; without input, one point and its 95\% interval per group. Positions of
 different Blocks are never joined.
 }
 \examples{

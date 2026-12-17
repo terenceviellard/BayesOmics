@@ -84,13 +84,8 @@ reference:
       - plot_scores
       - plot_covariance
       - plot_group_diff
-      - plot_distrib
-      - plot_distrib_each_pair
-      - plot_group_overlap_heatmap
       - plot_multi_diff
-      - plot_posterior_mean
       - plot_posterior_overlap
-      - print.bayesomics_plots
 
 articles:
   - title: Start here
@@ -103,6 +98,7 @@ articles:
     desc: Your first comparison, from simulated data to your own dataset.
     contents:
       - basic_pipeline
+      - plots
       - univariate
       - real_data
   - title: Intermediate

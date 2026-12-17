@@ -83,34 +83,18 @@ group_diff(posterior_mean(data, kern_by_group))
 
 ## Visualizing the fitted kernels
 
-Since these are `variance * se_kernel(length_scale)` kernels (plus noise on the
-diagonal), their shape is described by the covariance between two Input
-positions as a function of the distance between them. Plotting that curve for
-the pooled kernel and for each group's own non-pooled kernel shows what
-"compromise" means here: the pooled curve sits between the two:
+`plot_covariance()` shows the covariance that a fitted kernel gives between the
+positions, without its white noise. One shared kernel gives one matrix; one
+kernel per group gives one matrix per group, the panels sharing one colour scale:
 
 ```{r}
-dist_grid <- seq(0.001, 15, length.out = 100)
-ref      <- matrix(0, nrow = 1)
-grid_mat <- matrix(dist_grid, ncol = 1)
-
-curve_df <- rbind(
-  data.frame(distance = dist_grid,
-             covariance = as.vector(evaluate(kern_pooled, ref, grid_mat)),
-             Kernel = "Pooled (shared)"),
-  data.frame(distance = dist_grid,
-             covariance = as.vector(evaluate(kern_by_group$Control, ref, grid_mat)),
-             Kernel = "Control (non-pooled)"),
-  data.frame(distance = dist_grid,
-             covariance = as.vector(evaluate(kern_by_group$Treatment, ref, grid_mat)),
-             Kernel = "Treatment (non-pooled)")
-)
-
-ggplot(curve_df, aes(distance, covariance, color = Kernel)) +
-  geom_line(linewidth = 1) +
-  labs(x = "Distance between Input positions", y = "Kernel covariance",
-       title = "Fitted kernel shape: pooled vs. non-pooled")
+plot_covariance(posterior_mean(data, kern_pooled))
+plot_covariance(posterior_mean(data, kern_by_group))
 ```
+
+The `Treatment` matrix is brighter than the `Control` one: its variance is
+larger. The pooled matrix has its own colour scale (compare the legends): its
+largest value lies between those of the two groups.
 
 ## Takeaways
 

@@ -58,15 +58,12 @@ data_all <- data.frame(Group  = paste0("Diet", cw$Diet),
 head(data_all, 4)
 ```
 
-Each chick is one replicate line, colored by diet -- the same long-format
+Each point is one chick, coloured by diet, and the lines join the means -- the same long-format
 data frame every other article's `simu_db_kernel()` output has, just built
 by hand here instead of simulated:
 
-```{r, fig.alt = "Individual chick growth curves (weight vs. age in days), one line per chick, coloured by diet"}
-ggplot(data_all, aes(Input, Output, color = Group, group = interaction(Group, Sample))) +
-  geom_line(alpha = 0.4) +
-  geom_point(size = 1) +
-  labs(x = "Age (days)", y = "Weight (g)")
+```{r, fig.alt = "Weight of every chick against age, by diet, with the mean of each diet"}
+plot_data(data_all) + ggplot2::labs(x = "Age (days)", y = "Weight (g)")
 ```
 
 ## Fit and compare, as usual
@@ -90,6 +87,13 @@ group_diff(posterior)
 The default distance is the normalised Wasserstein: it stays interpretable
 across the 11 days at once (here on the scale of grams). See the metric-choice
 article for the alternatives and for why the overlap saturates with many positions.
+
+The posterior mean of each diet, and the days on which the diets overlap least:
+
+```{r}
+plot_trajectory(posterior, bands = TRUE)
+plot_univariate_comparison(posterior, threshold = 0.2)
+```
 
 ## Takeaways
 

@@ -30,13 +30,13 @@ trajectory_observations <- function(data, input, groups, inputs) {
 #' Plot the posterior mean of every group
 #'
 #' With one input, one line per group along the input; with two inputs, one map per group on a
-#' shared colour scale; without input, one point and its 95\% interval per group. Positions of
+#' shared colour scale; without input, one point and its 95% interval per group. Positions of
 #' different Blocks are never joined.
 #'
 #' @param posterior The result of \code{\link{posterior_mean}}.
 #' @param feature The Feature to plot. By default the first one (its name is in the title).
 #' @param groups The groups to plot (at most 6). By default all of them.
-#' @param bands Add the pointwise 95\% credible band (one input only).
+#' @param bands Add the pointwise 95% credible band (one input only).
 #' @param draws Number of posterior trajectories to add (one input only). Default 0.
 #' @param data Optionally the observations, in the format given to \code{posterior_mean()},
 #'   to overlay them (not on maps).

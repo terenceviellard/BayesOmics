@@ -324,58 +324,11 @@ test_that("compute_multi_diff counts over every position of every Block and keep
   expect_equal(nrow(md$Diff_mean), 6 * 2)
 })
 
-# -- plots with Blocks ------------------------------------------------------------------------------------------------
-
-test_that("position = label or list naming the Block selects one position; a bare value matching two is an error", {
-  d <- block_draws()
-  pd <- BayesOmics:::prepare_plot_draws(d)
-  lab <- BayesOmics:::draw_positions(pd)$label
-  expect_identical(BayesOmics:::resolve_position(pd, lab[4])$label, lab[4])
-  v <- BayesOmics:::draw_positions(pd)$Input[4]
-  expect_identical(BayesOmics:::resolve_position(pd, list(Block = "exon2", Input = v))$label, lab[4])
-  expect_error(BayesOmics:::resolve_position(pd, list(block = "exon1")), "matches 3 positions")
-  expect_error(BayesOmics:::resolve_position(pd, list(Block = "nope")), "No position matches")
-  expect_error(BayesOmics:::resolve_position(pd, list(Blok = "exon1")), "Unknown input.*Blok.*Block, Input")
-  expect_identical(BayesOmics:::resolve_position(pd, v)$label, lab[4])
-})
-
-test_that("a Block column is found whatever its case in plots", {
-  d <- block_draws(block_name = "block")
-  pd <- BayesOmics:::prepare_plot_draws(d)
-  expect_equal(nrow(BayesOmics:::resolve_position(pd, NULL)), 1)
-  expect_s3_class(plot_distrib(d, "1", "2", position = list(block = "exon2", Input = BayesOmics:::draw_positions(pd)$Input[4])), "ggplot")
-})
-
-test_that("plot_distrib, heatmap and overlap work at a position of a Block", {
-  d <- block_draws()
-  lab <- BayesOmics:::draw_positions(d)$label[5]
-  expect_s3_class(plot_distrib(d, "1", "2", position = lab), "ggplot")
-  expect_match(plot_group_overlap_heatmap(d, position = lab)$labels$title, "exon2 / Input=")
-  expect_length(plot_distrib_each_pair(d, position = lab), 1)
-})
-
-test_that("plot_posterior_mean: one panel per Block, input on the x-axis", {
-  gg <- plot_posterior_mean(block_draws())
-  expect_s3_class(gg$facet, "FacetWrap")
-  expect_equal(nrow(gg$data), 6 * 2)
-  expect_identical(gg$labels$x, "Input")
-  expect_no_error(print(gg))
-})
-
-test_that("univariate Blocks: positions are the Blocks and plots still work", {
+test_that("univariate Blocks: positions are the Blocks", {
   set.seed(3)
   d <- data.frame(Block = rep(c("b1", "b2", "b3"), each = 40), Group = rep(rep(c("A", "B"), each = 20), 3),
                   Iter = rep(1:20, 6), Draw = rnorm(120))
   pos <- BayesOmics:::draw_positions(d)
   expect_identical(pos$label, c("b1", "b2", "b3"))
   expect_identical(pos$.id, c("b1 / constant", "b2 / constant", "b3 / constant"))
-  expect_s3_class(plot_distrib(d, "A", "B", position = "b2"), "ggplot")
-  expect_error(plot_distrib(d, "A", "B", position = 2), "no input column")
-  expect_s3_class(plot_posterior_mean(d)$facet, "FacetWrap")
-})
-
-test_that("end to end with Features and Blocks: posterior -> draws -> plots, one Feature at a time", {
-  post <- posterior_mean(blocked(), fit_kernel(blocked(), kern_b()))
-  dr <- sample_posterior(post[["Feature_2"]], 50)
-  expect_s3_class(plot_distrib(dr, position = BayesOmics:::draw_positions(dr)$label[2]), "ggplot")  # two groups
 })
