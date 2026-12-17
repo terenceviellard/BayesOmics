@@ -27,6 +27,9 @@ split_by_column <- function(data, what) {
     stop("Missing values (NA) in: ", cols[[what]], ". Remove those rows first.", call. = FALSE)
   }
   v <- as.character(v)
+  if (!all(nzchar(v))) {
+    stop("Empty names in: ", cols[[what]], ". Name them or remove those rows.", call. = FALSE)
+  }
   cells <- split(as.data.frame(data), factor(v, levels = unique(v)))
   attr(cells, "column") <- cols[[what]]
   cells

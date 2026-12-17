@@ -93,3 +93,22 @@ test_that("the fast path of fit_kernel() leaves a given kernel to the Feature lo
   expect_null(fit_univariate(univariate_data(), keRnel::white_noise_kernel(noise = 1), NULL, 1, FALSE,
                              TRUE, 1e-6, FALSE, 1000, 1e7, 0, FALSE, 8, "error"))
 })
+
+test_that("an empty group name fails its Feature and an empty Feature name stops the call", {
+  quiet <- function(expr) suppressMessages(suppressWarnings(expr))
+  d <- data.frame(Feature = rep(c("f", "g"), each = 6), Group = rep(rep(c("A", "B"), each = 3), 2),
+                  Sample = rep(1:3, 4), Output = c(1, 3, 2, 5, 9, 6, 2, 4, 3, 8, 6, 7))
+  e <- d
+  e$Group[7:9] <- ""
+  for (res in list(quiet(posterior_mean(e)), quiet(fit_kernel(e)))) {
+    expect_identical(names(res), "f")
+    expect_identical(res$log$Feature[res$log$type == "error"], "g")
+    expect_match(res$log$message[res$log$type == "error"], "Empty names in: Group")
+  }
+  e <- d
+  e$Feature[7:12] <- ""
+  expect_error(posterior_mean(e), "Empty names in: Feature")
+  expect_error(fit_kernel(e), "Empty names in: Feature")
+  expect_error(quiet(posterior_mean(e[1:6, c("Group", "Sample", "Output")] |> transform(Group = ""))),
+               "Empty names in: Group")
+})

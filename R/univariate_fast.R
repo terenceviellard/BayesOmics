@@ -28,6 +28,7 @@ univariate_cells <- function(data) {
   if (anyNA(feature) || !is.numeric(y)) return(NULL)
 
   feature  <- as.character(feature)
+  if (!all(nzchar(feature))) return(NULL)   # the Feature loop gives the error
   features <- unique(feature)
   f <- match(feature, features)
   group <- as.character(group)
@@ -37,7 +38,7 @@ univariate_cells <- function(data) {
   s <- match(sample, unique(sample))
 
   cell <- (f - 1) * length(levels_group) + g
-  bad <- !is.finite(y) | is.na(group) | is.na(sample) |
+  bad <- !is.finite(y) | is.na(group) | !nzchar(group) | is.na(sample) |
     duplicated((cell - 1) * max(s) + s)
   irregular <- tabulate(f[bad], nbins = length(features)) > 0
 

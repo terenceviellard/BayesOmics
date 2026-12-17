@@ -86,6 +86,9 @@ prepare_data <- function(data, incomplete = c("error", "drop")) {
   feature <- single("feature")
   block   <- single("block")
   for (v in c("group", "sample")) x[[v]] <- as.character(x[[v]])
+  if (!all(nzchar(x$group))) {
+    stop("Empty names in: ", cols[["group"]], ". Name those groups or remove the rows.", call. = FALSE)
+  }
 
   if (!length(inputs)) {
     warning(univariate_message(), call. = FALSE)
