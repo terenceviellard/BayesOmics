@@ -78,6 +78,8 @@ reference:
 
   - title: Plots
     contents:
+      - plot_trajectory
+      - plot_univariate_comparison
       - plot_distrib
       - plot_distrib_each_pair
       - plot_group_overlap_heatmap
