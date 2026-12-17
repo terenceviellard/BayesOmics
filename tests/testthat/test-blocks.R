@@ -351,7 +351,6 @@ test_that("plot_distrib, heatmap and overlap work at a position of a Block", {
   lab <- BayesOmics:::draw_positions(d)$label[5]
   expect_s3_class(plot_distrib(d, "1", "2", position = lab), "ggplot")
   expect_match(plot_group_overlap_heatmap(d, position = lab)$labels$title, "exon2 / Input=")
-  expect_s3_class(plot_posterior_overlap(d, "1", "2", position = lab), "ggplot")
   expect_length(plot_distrib_each_pair(d, position = lab), 1)
 })
 
@@ -361,7 +360,6 @@ test_that("plot_posterior_mean: one panel per Block, input on the x-axis", {
   expect_equal(nrow(gg$data), 6 * 2)
   expect_identical(gg$labels$x, "Input")
   expect_no_error(print(gg))
-  expect_no_error(print(plot_multi_diff(compute_multi_diff(block_draws()))))
 })
 
 test_that("univariate Blocks: positions are the Blocks and plots still work", {

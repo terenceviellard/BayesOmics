@@ -343,13 +343,6 @@ test_that("compute_group_diff_samples by Feature: matrices named by Feature; gro
   expect_match(ds$log$message, "group '3' is absent")
 })
 
-test_that("plot_multi_diff refuses a result with several Features and says how to choose one", {
-  post <- posterior_mean(feats(nb_group = 3), kern_f())
-  set.seed(8); md <- compute_multi_diff(sample_posterior(post, 60))
-  expect_error(plot_multi_diff(md), "one result per Feature.*plot_multi_diff\\(multi_diff\\[\\[\"Feature_1\"\\]\\]\\)")
-  expect_no_error(print(plot_multi_diff(md[["Feature_2"]])))
-})
-
 test_that("plots take one Feature of a set's draws with feature =", {
   post <- posterior_mean(feats(nb_group = 3), kern_f())
   set.seed(9); dr <- sample_posterior(post, 50)

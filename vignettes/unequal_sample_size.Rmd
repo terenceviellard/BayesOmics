@@ -75,8 +75,7 @@ above already accounts for that difference correctly.
 ## Visualize the width difference
 
 ```{r}
-samples <- sample_posterior(posterior, n = 2000)
-plot_posterior_overlap(samples, group1 = "Rare", group2 = "Abundant", position = 80)
+plot_posterior_overlap(posterior, position = 80)
 ```
 
 `Rare`'s density is visibly wider than `Abundant`'s -- fewer replicates,

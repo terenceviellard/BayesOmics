@@ -119,3 +119,80 @@ input_map <- function(table, inputs, columns, panel) {
   p + layout + theme_bayesomics() + ggplot2::theme(panel.grid = ggplot2::element_blank()) +
     ggplot2::labs(x = columns[[x]], y = columns[[y]])
 }
+
+## The rows of `positions` matching `selection`: NULL (all of them), values of the single
+## input, labels, or a named list of values per input or Block (all the names must match).
+## An input can be named as in the data ("Input_time") or without its prefix ("time").
+#' @noRd
+select_positions <- function(posterior, selection = NULL, arg = "position") {
+  pos <- posterior$positions
+  if (is.null(selection)) return(pos)
+  inputs <- position_inputs(pos)
+  fields <- c(if ("block" %in% names(pos)) "block", inputs)
+  if (!length(fields)) {
+    stop("'", arg, "' was given but this posterior has no input or Block column.", call. = FALSE)
+  }
+  shown <- paste0(paste(utils::head(pos$label, 8), collapse = "; "), if (nrow(pos) > 8) "; ..." else "")
+  matches <- function(field, values) {
+    if (field == "block") return(pos$block %in% as.character(values))
+    Reduce(`|`, lapply(values, function(v) .same_number(pos[[field]], v)), rep(FALSE, nrow(pos)))
+  }
+
+  if (is.character(selection) && is.null(names(selection))) {
+    hit <- pos$label %in% selection
+  } else if (is.numeric(selection) && is.null(names(selection))) {
+    if (length(inputs) != 1) {
+      stop("'", arg, "' is a number but there are ", length(inputs), " inputs: use a named list, ",
+           "e.g. list(", fields[1], " = ...).", call. = FALSE)
+    }
+    hit <- matches(inputs, selection)
+  } else {
+    selection <- as.list(selection)
+    if (is.null(names(selection)) || any(!nzchar(names(selection)))) {
+      stop("'", arg, "' as a list must be named by input, e.g. list(", fields[1], " = 1).", call. = FALSE)
+    }
+    short <- sub("^input_", "", fields)
+    asked <- tolower(names(selection))
+    idx <- match(asked, fields)
+    idx[is.na(idx)] <- match(asked[is.na(idx)], short)
+    if (anyNA(idx)) {
+      stop("Unknown input name(s) in '", arg, "': ", paste(names(selection)[is.na(idx)], collapse = ", "),
+           ". Available: ", paste(fields, collapse = ", "), ".", call. = FALSE)
+    }
+    hit <- Reduce(`&`, lapply(seq_along(selection), function(k) matches(fields[idx[k]], selection[[k]])))
+  }
+  if (!any(hit)) {
+    stop("No position matches '", arg, "'. Available positions: ", shown, ".", call. = FALSE)
+  }
+  pos[hit, , drop = FALSE]
+}
+
+## Exactly one position: the first one when `position` is NULL.
+#' @noRd
+one_position <- function(posterior, position = NULL) {
+  pos <- select_positions(posterior, position)
+  if (is.null(position)) return(pos[1, , drop = FALSE])
+  if (nrow(pos) > 1) {
+    stop("'position' matches ", nrow(pos), " positions (",
+         paste(utils::head(pos$label, 8), collapse = "; "), "): give more inputs.", call. = FALSE)
+  }
+  pos
+}
+
+## Mean and variance of every group at one position; an error names the groups without it.
+#' @noRd
+marginals_at <- function(posterior, groups, position) {
+  has <- vapply(groups, function(g) position$.id %in% names(posterior$groups[[g]]$muk), logical(1))
+  if (!all(has)) {
+    stop("No value at ", position$label, " for group(s): ", paste(groups[!has], collapse = ", "), ".",
+         call. = FALSE)
+  }
+  data.frame(
+    Group = groups,
+    mean = vapply(groups, function(g) posterior$groups[[g]]$muk[[position$.id]], numeric(1)),
+    var = vapply(groups, function(g) {
+      diag(get_sigmak(posterior$groups[[g]], posterior$kernels))[[position$.id]]
+    }, numeric(1)),
+    row.names = NULL, stringsAsFactors = FALSE
+  )
+}

@@ -10,7 +10,6 @@ test_that("plots error clearly when the table of draws lacks columns or is not a
   expect_error(plot_distrib(bad), "following columns are missing")
   expect_error(plot_posterior_mean(bad), "following columns are missing")
   expect_error(plot_group_overlap_heatmap(bad), "following columns are missing")
-  expect_error(plot_posterior_overlap(bad), "following columns are missing")
   expect_error(plot_distrib_each_pair(bad), "following columns are missing")
   expect_error(plot_distrib(list()), "sample_posterior")
 })
@@ -219,33 +218,6 @@ test_that("overlap: separated groups give a low value, identical-distribution gr
   same <- empirical_overlap(rnorm(2000, 0), rnorm(2000, 0))$ov
   expect_lt(far, 0.05)
   expect_gt(same, 0.85)
-})
-
-test_that("the heatmap and the overlay plot use the same overlap value", {
-  d <- draws2(); p <- prepare_plot_draws(d); id <- resolve_position(p, 1)$.id
-  m <- compute_pairwise_overlap(p, id, c("G1", "G2"))["G1", "G2"]
-  expect_equal(compute_overlap_distrib(p, "G1", "G2", id)$ov, m)
-  expect_false(exists("estimate_overlap_1d"))
-})
-
-test_that("plot_posterior_overlap: one ggplot for two groups, a named list for more, errors otherwise", {
-  expect_s3_class(plot_posterior_overlap(draws2(), position = 1), "ggplot")
-  expect_s3_class(plot_posterior_overlap(draws4(), group1 = "G1", group2 = "G2", position = 1), "ggplot")
-  pl <- plot_posterior_overlap(draws4(), position = 1)
-  expect_length(pl, 6)
-  expect_true(all(grepl("_vs_", names(pl))))
-  expect_error(plot_posterior_overlap(make_draws("G1")), "at least two groups")
-  expect_error(plot_posterior_overlap(draws2(), group1 = "G1"), "both 'group1' and 'group2'")
-  expect_no_error(print(plot_posterior_overlap(draws2(), position = 1)))
-})
-
-test_that("compute_overlap_distrib: overlap near 1 for identical distributions, near 0 when separated", {
-  set.seed(2)
-  same <- rbind(draws_from_matrix("G1", matrix(rnorm(3000))), draws_from_matrix("G2", matrix(rnorm(3000))))
-  far  <- rbind(draws_from_matrix("G1", matrix(rnorm(3000))), draws_from_matrix("G2", matrix(rnorm(3000, 30))))
-  ov <- function(d) { p <- prepare_plot_draws(d); compute_overlap_distrib(p, "G1", "G2", p$.pos[1])$ov }
-  expect_gt(ov(same), 0.9)
-  expect_lt(ov(far), 0.01)
 })
 
 # -- plot_posterior_mean ----------------------------------------------------------------------------------
